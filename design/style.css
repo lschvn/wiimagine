@@ -1,0 +1,56 @@
+/* Tokens and recipes of the Wiimagine screens. 854 x 480, the logical size of a 16:9 Wii picture. */
+@font-face{font-family:Rond;font-weight:500;src:url(fonts/mplus-rounded-1c-500.woff2)}
+@font-face{font-family:Rond;font-weight:700;src:url(fonts/mplus-rounded-1c-700.woff2)}
+@font-face{font-family:Rond;font-weight:800;src:url(fonts/mplus-rounded-1c-800.woff2)}
+:root{
+  --nuit:#0B3B66;--profond:#0A5F96;--ciel:#1598DC;--rosee:#4FD0FA;
+  --herbe-nuit:#1B4A08;--herbe:#6CC324;--pousse:#C3EE4C;--pollen:#FFC93C;--coquelicot:#D9482F;
+  --nuage:#F0F6F8;--galet:#C3D3DB;--ardoise:#3B4A52;--second:#55666F;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:transparent}
+.e{position:relative;width:854px;height:480px;overflow:hidden;font:500 18px/1.25 Rond,sans-serif;color:var(--ardoise)}
+.e *{margin:0}
+.abs{position:absolute}
+.jour{background:url(art/fond-jour.webp) center/cover}
+.titre{background:url(art/fond-jour-titre.webp) center/cover}
+.nuit{background:url(art/fond-nuit.webp) center/cover}
+.aube{background:url(art/fond-aube.webp) center/cover}
+.herbe{position:absolute;left:0;bottom:-44px;width:854px;height:115px}
+
+.f{box-shadow:0 3px 0 var(--tr,#A9BFCA),0 5px 5px rgba(8,70,120,.14)}
+.f.vise{box-shadow:0 0 0 4px #1598DC,0 3px 0 4px #0A6FB0;border-color:#fff!important}
+.f.eteint{opacity:1;color:#8A9AA3!important;border-color:#C3D3DB!important;background:linear-gradient(#F4F8FA,#E3ECF0)!important;--tr:#A9BFCA}
+
+.panneau{position:absolute;left:36px;top:20px;width:782px;height:402px;border:4px solid #fff;border-radius:36px/32px;padding:12px 26px 0;
+  background:repeating-linear-gradient(180deg,rgba(176,208,222,.17) 0 2px,transparent 2px 4px) 0 0/100% 66px no-repeat,linear-gradient(#DFF2FA,#F6FBFD) 0 0/100% 66px no-repeat,linear-gradient(#FFF,#EBF4F8);
+  box-shadow:0 0 0 2px #A9C8D6,0 6px 0 rgba(8,70,120,.16)}
+.tete{display:flex;align-items:center;justify-content:space-between;gap:20px;height:42px}
+.tete h1{font-size:28px;line-height:1.2;font-weight:800;letter-spacing:-.015em;color:var(--profond);white-space:nowrap}
+.tete .droite{font-size:18px;font-weight:700;color:var(--second);width:340px;text-align:right;white-space:nowrap}
+.trait{height:4px;margin:12px -26px 14px!important;background:#B9D0DB;border-bottom:2px solid #fff}
+
+.b{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:52px;padding:0 24px;border-radius:26px;font-size:20px;line-height:1.25;font-weight:800;white-space:nowrap;
+  --tr:#6FA9C4;color:var(--profond);border:3px solid #7CC4E4;background:linear-gradient(#fff,#fff 48%,#E6F1F6)}
+.b.vert{--tr:#357A12;color:var(--herbe-nuit);border-color:#4C9A1B;background:linear-gradient(180deg,rgba(255,255,255,.8),rgba(255,255,255,.18) 48%,rgba(255,255,255,0) 50%),linear-gradient(#C9F05C,#7CCB2B)}
+.b.grand{height:60px;padding:0 34px;border-radius:30px;font-size:24px}
+.b.petit{height:38px;width:104px;padding:0;border-radius:19px;border-width:2px;font-size:16px}
+.bas{position:absolute;left:66px;right:66px;bottom:23px;height:60px;display:flex;align-items:center;justify-content:space-between;gap:18px}
+
+.tuile{background:linear-gradient(#fff,#EFF6F9);border:3px solid #C3D3DB;border-radius:28px/25px;color:var(--ardoise)}
+.tuile.choisi{--tr:#6FA9C4;background:linear-gradient(#E3F7FF,#A5E2FB);border-color:#7CC4E4;color:var(--nuit)}
+.ic{display:grid;place-items:center;place-content:center;flex:none}
+.ic img{display:block;max-width:none}
+
+.rond{display:grid;place-items:center;border-radius:50%;border:2px solid #fff;color:#fff;
+  background:radial-gradient(ellipse 66% 46% at 50% 6%,rgba(255,255,255,.9),rgba(255,255,255,.22) 97%,transparent 100%),radial-gradient(circle at 50% 104%,var(--r1,#9BE6FF),var(--r2,#1FA0E2) 58%,var(--r2,#1FA0E2) 82%,var(--r3,#0A5FAE) 118%);
+  box-shadow:0 2px 5px rgba(6,60,110,.38)}
+.rond.vert{--r1:#E4FA8E;--r2:#6CC324;--r3:#2B7A10}
+.rond svg,.rond b{filter:drop-shadow(0 1.5px 1px var(--r3,#0A5FAE))}
+
+.touche{display:grid;place-items:center;height:42px;border-radius:13px;border:2px solid #B4C8D2;background:linear-gradient(#fff,#F3F8FA);box-shadow:0 2px 0 #B4C8D2}
+.touche.gris{background:linear-gradient(#E9F2F6,#D3E1E8)}
+.touche.vise{box-shadow:0 0 0 3px #1598DC,0 2px 0 3px #0A6FB0;background:#CDEFFC;border-color:#fff}
+.puce{height:42px;border-radius:21px;border:2px solid #C3D3DB;background:#fff}
+.champ{border-radius:18px;border:2px solid #9DB6C2;background:#fff;box-shadow:inset 0 3px 0 #DCE8EE}
+[data-t]{white-space:pre-wrap}
