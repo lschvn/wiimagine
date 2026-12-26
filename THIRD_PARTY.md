@@ -9,7 +9,7 @@ Only the font below is in this repository. The rest is downloaded by Docker the 
 | [Dolphin](https://dolphin-emu.org) | plays each game before it reaches the Wii, and reads disc images (Debian package, run as a separate program) | GPL-2.0-or-later |
 | [Hermes Agent](https://github.com/NousResearch/hermes-agent) | writes the games; installed separately, run as a separate program | its own licence |
 
-The tool image is pinned by digest in `scripts/commun.sh` and `server/src/containers.ts`.
+The tool image is pinned by digest in `scripts/common.sh` and `server/src/containers.ts`.
 
 Wii is a trademark of Nintendo. This is an amateur project, not made, approved or supported by Nintendo.
 It contains no Nintendo code, key, picture or game data.

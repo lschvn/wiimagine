@@ -9,6 +9,6 @@
   "scripts": {
     "start": "node server/src/main.ts",
     "test": "node --test server/test/*.test.ts",
-    "test:atelier": "node server/test/atelier.ts"
+    "test:workshop": "node server/test/workshop.ts"
   }
 }

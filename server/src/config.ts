@@ -6,8 +6,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-export const HOME = process.env.WIIMAGINE_DOSSIER || join(homedir(), 'Wiimagine');
-export const GAMES = join(HOME, 'jeux'), WORK = join(HOME, 'atelier');
+export const HOME = process.env.WIIMAGINE_HOME || join(homedir(), 'Wiimagine');
+export const GAMES = join(HOME, 'games'), WORK = join(HOME, 'workshop');
 export const BEACON_PORT = 8015;
 
 export type Wii = { id: string; key: string; since: string };
@@ -25,8 +25,8 @@ export const readJson = <T>(file: string, otherwise: T): T => {
 };
 
 const file = join(HOME, 'config.json');
-export const config: Config = { id: '', wiis: [], discs: process.env.WIIMAGINE_JEUX_WII ?? '', ...(existsSync(file) ? readJson<Partial<Config>>(file, {}) : {}) };
-if (process.env.WIIMAGINE_JEUX_WII) config.discs = process.env.WIIMAGINE_JEUX_WII;
+export const config: Config = { id: '', wiis: [], discs: process.env.WIIMAGINE_DISCS ?? '', ...(existsSync(file) ? readJson<Partial<Config>>(file, {}) : {}) };
+if (process.env.WIIMAGINE_DISCS) config.discs = process.env.WIIMAGINE_DISCS;
 export const saveConfig = () => save(file, JSON.stringify(config, null, 2));
 if (!config.id) {
   config.id = randomBytes(8).toString('hex');

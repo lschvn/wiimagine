@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<app version="1">
+  <name>Wiimagine</name>
+  <coder>lschvn</coder>
+  <version>0.1.0</version>
+  <release_date>20261226000000</release_date>
+  <short_description>Blow an idea, play your game</short_description>
+  <long_description>Describe a game in your own words and blow on the dandelion: your PC writes it, tests it and sends it to your Wii.
+
+You need a computer on the same network, turned on, with Wiimagine running on it.
+
+Amateur project, not affiliated with Nintendo.</long_description>
+</app>

@@ -1,4 +1,4 @@
-/* Writing: the keyboard on the screen (azerty), and a USB one if it is there. */
+/* Writing: the keyboard on the screen (qwerty), and a USB one if it is there. */
 #include "app.h"
 #include <wiikeyboard/keyboard.h>
 
@@ -11,12 +11,12 @@ static void usb(void);
 static char *text;
 static int most;
 
-static const char *const LETTERS[] = { "azertyuiop", "qsdfghjklm", "wxcvbn'" }, *const SIGNS[] = { "1234567890", "-/:;()&@\"%", "?!+*=#'" };
-static const char *const ACCENTS[] = { "é", "è", "à", "ç" }, *const CAPITALS[] = { "É", "È", "À", "Ç" }, *const RARE[] = { "ê", "ù", "ô", "î" };
+static const char *const LETTERS[] = { "qwertyuiop", "asdfghjkl'", "zxcvbnm" }, *const SIGNS[] = { "1234567890", "-/:;()&@\"%", "?!+*=#'" };
+static const char *const MARKS[] = { "!", "?", "-", "\"" }, *const ACCENTS[] = { "é", "è", "à", "ç" }, *const CAPITALS[] = { "É", "È", "À", "Ç" };
 
 static void add(float x, int row, float w, int piece, const char *s)
 {
-	const RectF *z = ZONE(IDEE, CLAVIER);
+	const RectF *z = ZONE(IDEA, KEYBOARD);
 	Key *k = &keys[key_count++];
 	*k = (Key){ z->x + x, z->y + row * 49, w, piece, "" };
 	strcpy(k->s, s);
@@ -33,18 +33,18 @@ static void lay(void)
 		for (int i = 0; l[i]; i++, x += 49 + GAP) {
 			s[0] = shift && l[i] >= 'a' && l[i] <= 'z' ? l[i] - 32 : l[i];
 			s[1] = 0;
-			add(x, r, 49, P_COMMUN_TOUCHE_LETTRE, s);
+			add(x, r, 49, P_COMMON_KEY_LETTER, s);
 		}
 	}
-	add(0, 2, 76, shift ? P_COMMUN_TOUCHE_CHOISIE : P_COMMUN_TOUCHE_LARGE, (char[]){ SHIFT, 0 });
-	add(541.2f - 76, 2, 76, P_COMMUN_TOUCHE_LARGE, (char[]){ ERASE, 0 });
-	add(0, 3, 76, P_COMMUN_TOUCHE_LARGE, (char[]){ LAYER, 0 });
+	add(0, 2, 76, shift ? P_COMMON_KEY_ON : P_COMMON_KEY_WIDE, (char[]){ SHIFT, 0 });
+	add(541.2f - 76, 2, 76, P_COMMON_KEY_WIDE, (char[]){ ERASE, 0 });
+	add(0, 3, 76, P_COMMON_KEY_WIDE, (char[]){ LAYER, 0 });
 	float x = 76 + GAP;
 	for (int i = 0; i < 4; i++, x += 49 + GAP)
-		add(x, 3, 49, P_COMMUN_TOUCHE_LETTRE, layer ? RARE[i] : shift ? CAPITALS[i] : ACCENTS[i]);
-	add(x, 3, 131, P_COMMUN_TOUCHE_ESPACE, (char[]){ SPACE, 0 });
-	add(541.2f - 98 - GAP, 3, 49, P_COMMUN_TOUCHE_LETTRE, ",");
-	add(541.2f - 49, 3, 49, P_COMMUN_TOUCHE_LETTRE, ".");
+		add(x, 3, 49, P_COMMON_KEY_LETTER, !layer ? MARKS[i] : shift ? CAPITALS[i] : ACCENTS[i]);
+	add(x, 3, 131, P_COMMON_KEY_SPACE, (char[]){ SPACE, 0 });
+	add(541.2f - 98 - GAP, 3, 49, P_COMMON_KEY_LETTER, ",");
+	add(541.2f - 49, 3, 49, P_COMMON_KEY_LETTER, ".");
 }
 
 static int letters(const char *s)
@@ -174,7 +174,7 @@ void typing_update(void)
 
 void typing_draw(const char *hint)
 {
-	const TextDef *t = &TEXTS_IDEE[T_IDEE_TEXTE];
+	const TextDef *t = &TEXTS_IDEA[T_IDEA_TEXT];
 	const Font *f = &fonts[t->font];
 	Line l[16];
 	bool empty = !text[0];
@@ -192,14 +192,14 @@ void typing_draw(const char *hint)
 		x += 5;
 	if (now % 60 < 36)
 		wm_rect(x + 1, y - up + 1, 2.5f, up + 3, 0x1598DCFF);
-	text_def(&TEXTS_IDEE[T_IDEE_COMPTE], 0, "%d/%d", letters(text), most);
+	text_def(&TEXTS_IDEA[T_IDEA_COUNT], 0, "%d/%d", letters(text), most);
 	for (int i = 0; i < key_count; i++) {
 		Key *k = &keys[i];
 		bool in = false;
 		for (int p = 0; p < 4; p++)
 			in |= over[p] == i;
 		common_draw(k->piece, in ? ST_FOCUS : ST_REST, k->x, k->y);
-		const char *s = k->s[0] == SHIFT ? "Maj" : k->s[0] == ERASE ? "Effacer" : k->s[0] == LAYER ? (layer ? "abc" : "123") : k->s[0] == SPACE ? "Espace" : k->s;
+		const char *s = k->s[0] == SHIFT ? "Shift" : k->s[0] == ERASE ? "Delete" : k->s[0] == LAYER ? (layer ? "abc" : "123") : k->s[0] == SPACE ? "Space" : k->s;
 		bool word = k->s[0] <= SPACE;
 		write_at(word ? F16_700 : F20_700, k->x + k->w / 2, k->y + (word ? 11 : 9), 1, 0x3B4A52FF, s);
 	}

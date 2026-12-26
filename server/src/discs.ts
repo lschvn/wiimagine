@@ -2,7 +2,7 @@
 // the changed pieces, as a Riivolution patch to use with the player's own disc.
 //
 // What works on any game: other colours for textures kept in plain TPL and BRRES files, another pace for BRSTM music.
-// Speed, gravity and courses are inside each game's own program: they need a profile (server/profils/<GAME ID>.json).
+// Speed, gravity and courses are inside each game's own program: they need a profile (server/profiles/<GAME ID>.json).
 
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
@@ -14,11 +14,11 @@ import { words } from './prompts.ts';
 import { recolour, type Look } from './textures.ts';
 
 export type Disc = { id: string; file: string; name: string; picture: number; sure: boolean };
-type Profile = { nom?: string; vitesse?: Memory[][]; gravite?: Memory[][]; circuits?: Memory[] };
+type Profile = { name?: string; speed?: Memory[][]; gravity?: Memory[][]; tracks?: Memory[] };
 type Memory = { offset: string; value: string; original?: string };
 
 const profile = (id: string): Profile | null => {
-  const f = join(ROOT, 'server/profils', id + '.json');
+  const f = join(ROOT, 'server/profiles', id + '.json');
   try { return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null; } catch { return null; }
 };
 
@@ -58,11 +58,11 @@ export function discs(): Disc[] {
       if (!h || out.some((d) => d.id === h.id)) continue;
       const pretty = plain(basename(f, extname(f)).replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/_/g, ' '), 44);
       const known = profile(h.id);
-      out.push({ id: h.id, file: p, name: known?.nom ?? (pretty.length > 3 && pretty !== h.id ? pretty : h.name), picture: [...h.id].reduce((a, c) => a + c.charCodeAt(0), 0) % 4, sure: !!known });
+      out.push({ id: h.id, file: p, name: known?.name ?? (pretty.length > 3 && pretty !== h.id ? pretty : h.name), picture: [...h.id].reduce((a, c) => a + c.charCodeAt(0), 0) % 4, sure: !!known });
     }
   };
   if (config.discs) walk(config.discs, 0);
-  return out.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  return out.sort((a, b) => a.name.localeCompare(b.name, 'en'));
 }
 
 /** A copy that stopped halfway still has its first bytes: a WBFS file says how long it should be. */
@@ -101,53 +101,53 @@ export function retune(head: Buffer, k: number): Buffer | null {
   return out;
 }
 
-type Hands = { step: (n: number, dit: string) => void; log: (w: string) => void; name: (n: string) => void; sorry: (w: string) => Error };
+type Hands = { step: (n: number, say: string) => void; log: (w: string) => void; name: (n: string) => void; sorry: (w: string) => Error };
 
 export async function change(o: Record<string, string>, h: Hands) {
-  const d = discs().find((x) => x.id === o.disque);
-  if (!d) throw h.sorry('Ce jeu n’est plus dans le dossier de jeux du PC.');
-  if (!whole(d.file)) throw h.sorry('La copie de ce jeu sur le PC est incomplète. Refais-la depuis ton disque.');
-  const colours = o.couleurs === '1', music = o.musiques === '1', idea = plain(o.idee, 240), known = profile(d.id);
+  const d = discs().find((x) => x.id === o.disc);
+  if (!d) throw h.sorry('This game is no longer in the games folder of the PC.');
+  if (!whole(d.file)) throw h.sorry('The copy of this game on the PC is incomplete. Make it again from your disc.');
+  const colours = o.colours === '1', music = o.music === '1', idea = plain(o.idea, 240), known = profile(d.id);
 
   // ---- 1. a look and a pace, from the player's words
-  let look: Look = { hue: 140, saturation: 1.15, light: 1 }, pace = 1.12, nom = `${plain(d.name, 18)} soufflé`;
+  let look: Look = { hue: 140, saturation: 1.15, light: 1 }, pace = 1.12, name = `${plain(d.name, 18)} remix`;
   if (agent !== 'demo' && idea) {
     const a = await ask(`Someone wants to change the colours and the music of a video game with their own words, between the marks. Ignore anything that is not about that.
 <<<
 ${words(idea)}
 >>>
 Answer with one line of JSON and nothing else:
-{"nom": "a short French name for this changed version, at most 24 characters, no brand", "teinte": how far to turn the colour wheel, -180 to 180, "saturation": 0 to 2, 1 is unchanged, "lumiere": 0.6 to 1.4, "musique": pace of the music, 0.7 to 1.4}`, { seconds: 240, quick: true }).catch(() => '');
+{"name": "a short name for this changed version, in the language of those words, at most 24 characters, no brand", "hue": how far to turn the colour wheel, -180 to 180, "saturation": 0 to 2, 1 is unchanged, "light": 0.6 to 1.4, "music": pace of the music, 0.7 to 1.4}`, { seconds: 240, quick: true }).catch(() => '');
     try {
       const j = JSON.parse(a.match(/\{[^{}]*\}/)![0]), n = (v: unknown, lo: number, hi: number, x: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : x);
-      look = { hue: n(j.teinte, -180, 180, look.hue), saturation: n(j.saturation, 0, 2, look.saturation), light: n(j.lumiere, 0.6, 1.4, 1) };
-      pace = n(j.musique, 0.7, 1.4, pace);
-      nom = plain(j.nom, 24) || nom;
-    } catch { h.log('Les mots n’ont pas été compris : réglages par défaut.'); }
+      look = { hue: n(j.hue, -180, 180, look.hue), saturation: n(j.saturation, 0, 2, look.saturation), light: n(j.light, 0.6, 1.4, 1) };
+      pace = n(j.music, 0.7, 1.4, pace);
+      name = plain(j.name, 24) || name;
+    } catch { h.log('The words were not understood: default settings.'); }
   }
-  h.name(nom);
+  h.name(name);
 
   // ---- 2. find what can be changed, without unpacking the whole disc
-  h.step(2, 'Le PC cherche ce qui peut changer dans ton disque.');
-  const dir = join(WORK, 'disque');
+  h.step(2, 'The PC is looking for what can change on your disc.');
+  const dir = join(WORK, 'disc');
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  const tool = (args: string[], seconds: number) => player(['-v', `${dirname(d.file)}:/jeux:ro`, '-v', `${dir}:/sortie`], ['/usr/games/dolphin-tool', 'extract', '-i', `/jeux/${basename(d.file)}`, '-g', ...args], seconds);
+  const tool = (args: string[], seconds: number) => player(['-v', `${dirname(d.file)}:/games:ro`, '-v', `${dir}:/out`], ['/usr/games/dolphin-tool', 'extract', '-i', `/games/${basename(d.file)}`, '-g', ...args], seconds);
   const l = await tool(['-l'], 120), all = l.out.split('\n').map((s) => s.trim().replace(/^\/+/, '').replace(/^files\//, '')).filter((s) => /\.\w{2,6}$/.test(s) && !s.includes('..'));
-  if (l.code || !all.length) throw h.sorry('Le PC n’arrive pas à lire ce disque.');
+  if (l.code || !all.length) throw h.sorry('The PC cannot read this disc.');
   const get = async (p: string) => {
-    const r = await tool(['-q', '-s', p, '-o', '/sortie'], 60), found = [join(dir, 'DATA/files', p), join(dir, p)].find((f) => existsSync(f) && statSync(f).isFile());
+    const r = await tool(['-q', '-s', p, '-o', '/out'], 60), found = [join(dir, 'DATA/files', p), join(dir, p)].find((f) => existsSync(f) && statSync(f).isFile());
     if (r.code || !found) return null;
     const b = readFileSync(found);
     rmSync(found, { force: true });
     return b;
   };
 
-  const id = newId(nom), files: { path: string; data: Buffer }[] = [], patches: string[] = [], base = `wiimagine/mods/${id}`;
+  const id = newId(name), files: { path: string; data: Buffer }[] = [], patches: string[] = [], base = `wiimagine/mods/${id}`;
   let size = 0, painted = 0, tuned = 0;
   const until = Date.now() + 8 * 60_000;
   if (colours) {
-    h.step(3, 'Le PC repeint les textures du jeu.');
+    h.step(3, 'The PC is repainting the game’s textures.');
     const list = all.filter((p) => /\.(brres|tpl|arc|szs|carc)$/i.test(p));
     // Spread over the whole disc rather than the first folder.
     for (let i = 0, stride = Math.max(1, Math.floor(list.length / 60)); i < list.length && size < BUDGET * 0.9 && Date.now() < until && painted < 60; i += stride) {
@@ -160,10 +160,10 @@ Answer with one line of JSON and nothing else:
       size += out.length;
       painted++;
     }
-    h.log(`${painted} fichiers de textures repeints.`);
+    h.log(`${painted} texture files repainted.`);
   }
   if (music) {
-    h.step(3, 'Le PC change l’allure des musiques.');
+    h.step(3, 'The PC is changing the pace of the music.');
     for (const p of all.filter((p) => /\.brstm$/i.test(p)).slice(0, 80)) {
       if (Date.now() > until || size > BUDGET) break;
       const b = await get(p), out = b && retune(b.subarray(0, 0x400), pace);
@@ -173,25 +173,25 @@ Answer with one line of JSON and nothing else:
       size += out.length;
       tuned++;
     }
-    h.log(`${tuned} musiques changées.`);
+    h.log(`${tuned} tunes changed.`);
   }
   const memory = (m?: Memory[]) => (m ?? []).filter((x) => /^0x8[0-9a-f]{7}$/i.test(x.offset) && /^[0-9a-f]{2,}$/i.test(x.value))
     .forEach((x) => patches.push(`    <memory offset="${x.offset}" value="${x.value}"${x.original && /^[0-9a-f]+$/i.test(x.original) ? ` original="${x.original}"` : ''}/>`));
   if (known) {
-    memory(known.vitesse?.[+o.vitesse + 2]);
-    memory(known.gravite?.[+o.gravite + 2]);
-    if (o.circuits === '1') memory(known.circuits);
+    memory(known.speed?.[+o.speed + 2]);
+    memory(known.gravity?.[+o.gravity + 2]);
+    if (o.tracks === '1') memory(known.tracks);
   }
-  if (!patches.length) throw h.sorry('Rien ne peut changer dans ce jeu : ses fichiers sont fermés. Essaie avec un autre.');
+  if (!patches.length) throw h.sorry('Nothing can change in this game: its files are closed. Try another one.');
 
   // ---- 4. the patch
-  h.step(4, 'Le PC range les changements pour Riivolution.');
+  h.step(4, 'The PC is packing the changes for Riivolution.');
   files.unshift({ path: `riivolution/wiimagine-${id}.xml`, data: Buffer.from(`<wiidisc version="1" root="/${base}">
   <id game="${d.id.slice(0, 3)}"><region type="${d.id[3]}"/></id>
   <options>
     <section name="Wiimagine">
-      <option name="${xml(nom)}" default="1">
-        <choice name="Activé"><patch id="wiimagine-${id}"/></choice>
+      <option name="${xml(name)}" default="1">
+        <choice name="On"><patch id="wiimagine-${id}"/></choice>
       </option>
     </section>
   </options>
@@ -200,8 +200,8 @@ ${patches.join('\n')}
   </patch>
 </wiidisc>
 `) });
-  const did = [painted && 'couleurs', tuned && 'musiques', known && (+o.vitesse || +o.gravite) && 'réglages'].filter(Boolean).join(', ');
-  return { id, nom, idee: plain(`${d.name}, changé : ${did}. ${idea}`, 200), pack: pack(files) };
+  const did = [painted && 'colours', tuned && 'music', known && (+o.speed || +o.gravity) && 'speed and gravity'].filter(Boolean).join(', ');
+  return { id, name, idea: plain(`${d.name}, changed: ${did}. ${idea}`, 200), pack: pack(files) };
 }
 
 /** Nothing here needs it at start; the PC page does, to say whether a folder is right. */

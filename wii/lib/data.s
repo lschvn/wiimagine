@@ -5,8 +5,8 @@ stub_bin:
 	.incbin "stub.bin"
 stub_bin_end:
 	.section .data.letters,"aw"
-	.globl lettres_jeu_bin
+	.globl letters_game_bin
 	.balign 32
-lettres_jeu_bin:
-	.incbin "lettres_jeu.bin"
+letters_game_bin:
+	.incbin "letters_game.bin"
 	.balign 32

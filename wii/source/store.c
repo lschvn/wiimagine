@@ -8,10 +8,10 @@
 Game games[MAX_GAMES];
 int game_count;
 Settings settings = { .scale = 100, .rumble = true };
-const char *const GENRES[7] = { "plateforme", "course", "tir", "reflexion", "aventure", "surprise", "disque" };
-const char *const GENRE_NAMES[7] = { "Plateforme", "Course", "Tir", "Réflexion", "Aventure", "Surprise", "Jeu changé" };
-const char *const MOODS[6] = { "mignon", "rigolo", "sombre", "retro", "nature", "espace" };
-const char *const MOOD_NAMES[6] = { "Mignon", "Rigolo", "Sombre", "Rétro", "Nature", "Espace" };
+const char *const GENRES[7] = { "platformer", "racing", "shooter", "puzzle", "adventure", "surprise", "disc" };
+const char *const GENRE_NAMES[7] = { "Platformer", "Racing", "Shooter", "Puzzle", "Adventure", "Surprise", "Changed game" };
+const char *const MOODS[6] = { "cute", "funny", "dark", "retro", "nature", "space" };
+const char *const MOOD_NAMES[6] = { "Cute", "Funny", "Dark", "Retro", "Nature", "Space" };
 
 int index_of(const char *const *list, int n, const char *s)
 {
@@ -91,13 +91,13 @@ int field_int(const char *t, const char *key, int fallback)
 
 const char *day_text(const char *iso, char *out, int size)
 {
-	static const char *const M[] = { "janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre" };
+	static const char *const M[] = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" };
 	int y, m, d;
 	if (sscanf(iso, "%d-%d-%d", &y, &m, &d) != 3 || m < 1 || m > 12) {
 		out[0] = 0;
 		return NULL;
 	}
-	snprintf(out, size, d == 1 ? "%der %s" : "%d %s", d, M[m - 1]);
+	snprintf(out, size, "%s %d", M[m - 1], d);
 	return out;
 }
 
@@ -113,18 +113,18 @@ static void random_hex(char *out, int n)
 void store_open(void)
 {
 	mkdir(ROOT, 0777);
-	mkdir(ROOT "/jeux", 0777);
+	mkdir(ROOT "/games", 0777);
 	char *t = read_file(ROOT "/config.txt", NULL);
 	if (t) {
 		field(t, "pc", settings.pc_id, sizeof settings.pc_id);
-		field(t, "cle", settings.token, sizeof settings.token);
-		field(t, "adresse", settings.pc_ip, sizeof settings.pc_ip);
+		field(t, "key", settings.token, sizeof settings.token);
+		field(t, "address", settings.pc_ip, sizeof settings.pc_ip);
 		field(t, "wii", settings.wii_id, sizeof settings.wii_id);
-		field(t, "copie", settings.backup, sizeof settings.backup);
-		field(t, "dernier", settings.playing, sizeof settings.playing);
+		field(t, "backup", settings.backup, sizeof settings.backup);
+		field(t, "last", settings.playing, sizeof settings.playing);
 		settings.pc_port = field_int(t, "port", 80);
-		settings.scale = (int)wm_clamp(field_int(t, "taille", 100), 80, 100);
-		settings.rumble = field_int(t, "vibration", 1) != 0;
+		settings.scale = (int)wm_clamp(field_int(t, "size", 100), 80, 100);
+		settings.rumble = field_int(t, "rumble", 1) != 0;
 		free(t);
 	}
 	if (!settings.wii_id[0]) {
@@ -137,7 +137,7 @@ void store_open(void)
 void settings_save(void)
 {
 	char t[512];
-	int n = snprintf(t, sizeof t, "wii=%s\npc=%s\ncle=%s\nadresse=%s\nport=%d\ntaille=%d\nvibration=%d\ncopie=%s\ndernier=%s\n", settings.wii_id, settings.pc_id,
+	int n = snprintf(t, sizeof t, "wii=%s\npc=%s\nkey=%s\naddress=%s\nport=%d\nsize=%d\nrumble=%d\nbackup=%s\nlast=%s\n", settings.wii_id, settings.pc_id,
 		settings.token, settings.pc_ip, settings.pc_port, settings.scale, settings.rumble, settings.backup, settings.playing);
 	write_file(ROOT "/config.txt", t, n);
 }
@@ -158,18 +158,18 @@ static bool load(Game *g, const char *id)
 	char path[96], s[256];
 	memset(g, 0, sizeof *g);
 	snprintf(g->id, sizeof g->id, "%s", id);
-	snprintf(path, sizeof path, ROOT "/jeux/%s/fiche.txt", g->id);
+	snprintf(path, sizeof path, ROOT "/games/%s/card.txt", g->id);
 	char *t = read_file(path, NULL);
 	if (!t)
 		return false;
-	field(t, "nom", g->name, sizeof g->name);
-	field(t, "idee", g->idea, sizeof g->idea);
+	field(t, "name", g->name, sizeof g->name);
+	field(t, "idea", g->idea, sizeof g->idea);
 	field(t, "date", g->date, sizeof g->date);
 	g->genre = field(t, "genre", s, sizeof s) ? index_of(GENRES, 7, s) : 5;
-	g->mood = field(t, "ambiance", s, sizeof s) ? index_of(MOODS, 6, s) : 0;
-	g->players = field_int(t, "joueurs", 1);
-	g->disc = field_int(t, "disque", 0);
-	g->titled = field_int(t, "titre", 0);
+	g->mood = field(t, "mood", s, sizeof s) ? index_of(MOODS, 6, s) : 0;
+	g->players = field_int(t, "players", 1);
+	g->disc = field_int(t, "disc", 0);
+	g->titled = field_int(t, "title", 0);
 	if (field(t, "scores", s, sizeof s))
 		numbers(s, g->saved);
 	/* version=N|size|crc|note, oldest first; the last twelve are kept */
@@ -194,9 +194,9 @@ static bool load(Game *g, const char *id)
 	}
 	free(t);
 	g->current = g->versions - 1;
-	snprintf(path, sizeof path, ROOT "/jeux/%s/etat.txt", g->id);
+	snprintf(path, sizeof path, ROOT "/games/%s/state.txt", g->id);
 	if ((t = read_file(path, NULL))) {
-		int want = field_int(t, "version", 0), newest = field_int(t, "vue", 0);
+		int want = field_int(t, "version", 0), newest = field_int(t, "seen", 0);
 		/* A version that arrived since takes over. */
 		if (g->versions && newest == g->version[g->versions - 1].n)
 			for (int i = 0; i < g->versions; i++)
@@ -218,7 +218,7 @@ static int by_date(const void *a, const void *b)
 
 void games_load(void)
 {
-	DIR *d = opendir(ROOT "/jeux");
+	DIR *d = opendir(ROOT "/games");
 	game_count = 0;
 	if (!d)
 		return;
@@ -233,11 +233,11 @@ void games_load(void)
 void game_save_state(const Game *g)
 {
 	char path[96], t[400];
-	int n = snprintf(t, sizeof t, "version=%d\nvue=%d\nscores=", g->version[g->current].n, g->version[g->versions - 1].n);
+	int n = snprintf(t, sizeof t, "version=%d\nseen=%d\nscores=", g->version[g->current].n, g->version[g->versions - 1].n);
 	for (int i = 0; i < 16; i++)
 		n += snprintf(t + n, sizeof t - n, "%s%d", i ? "," : "", (int)g->saved[i]);
 	n += snprintf(t + n, sizeof t - n, "\n");
-	snprintf(path, sizeof path, ROOT "/jeux/%s/etat.txt", g->id);
+	snprintf(path, sizeof path, ROOT "/games/%s/state.txt", g->id);
 	write_file(path, t, n);
 }
 
@@ -322,7 +322,7 @@ void covers_make(void)
 	const Game *g = game_find(covers[wanted].id);
 	if (!g)
 		return;
-	snprintf(path, sizeof path, ROOT "/jeux/%s/jaquette.px", g->id);
+	snprintf(path, sizeof path, ROOT "/games/%s/cover.px", g->id);
 	void *px = read_file(path, &size);
 	Tex *t = picture_open(px, size);
 	free(px);
@@ -331,7 +331,7 @@ void covers_make(void)
 		draw_tex(t, 0, 0, UX(CW), CH, WM_WHITE);
 	else {
 		wm_gradient(0, 0, UX(CW), CH, 0x59C2F0FF, 0xCDF1FCFF);
-		common_fit(P_COMMUN_I_PLATEFORME + (g->genre > 5 ? 5 : g->genre), UX(CW) / 2 - 60, 150, 120, 120, WM_WHITE);
+		common_fit(P_COMMON_I_PLATFORMER + (g->genre > 5 ? 5 : g->genre), UX(CW) / 2 - 60, 150, 120, 120, WM_WHITE);
 	}
 	if (!g->titled)
 		outlined(g->name, 14, 46, UX(CW) - 28);
@@ -379,8 +379,8 @@ void cover_draw(const Game *g, float x, float y, float w, float h, float angle, 
 {
 	const Tex *t = cover(g);
 	RectF b;
-	const PieceDef *d = &PIECES_COMMUN[P_COMMUN_CADRE_JAQUETTE];
-	const Picture *p = common_picture(P_COMMUN_CADRE_JAQUETTE, ring ? ST_FOCUS : ST_REST, &b);
+	const PieceDef *d = &PIECES_COMMON[P_COMMON_COVER_FRAME];
+	const Picture *p = common_picture(P_COMMON_COVER_FRAME, ring ? ST_FOCUS : ST_REST, &b);
 	float kx = w / d->box.w, ky = h / d->box.h, cx = x + w / 2, cy = y + h / 2, m = 3.5f * kx;
 	int light = 255 - (int)(fabsf(angle) * 1.1f);
 	RectF frame = { b.x * kx - w / 2, b.y * ky - h / 2, b.w * kx, b.h * ky }, in = { m - w / 2, m - h / 2, w - 2 * m, h - 2 * m };
@@ -388,7 +388,7 @@ void cover_draw(const Game *g, float x, float y, float w, float h, float angle, 
 		flap(t, &in, cx, cy, angle, WM_RGBA(light, light, light, 255));
 	else {
 		RectF bb;
-		const Picture *white = common_picture(P_COMMUN_BLANC, 0, &bb);
+		const Picture *white = common_picture(P_COMMON_WHITE, 0, &bb);
 		flap(&white->tex, &in, cx, cy, angle, 0xA8DCF2FF);
 	}
 	flap(&p->tex, &frame, cx, cy, angle, WM_RGBA(light, light, light, 255));

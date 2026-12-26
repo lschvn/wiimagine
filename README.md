@@ -3,14 +3,14 @@
 <p align="center">Tell your Wii about a game. Blow on the dandelion. Play it.</p>
 
 <p align="center">
-  <img src="docs/images/accueil.png" width="49%" alt="Home screen of the Wii app: start from a blank page, start from a game, my games">
-  <img src="docs/images/creation.png" width="49%" alt="A dandelion losing its seeds at night while the game goes through five steps">
-  <img src="docs/images/pret.png" width="49%" alt="Your game is ready: the box of Loutre Turbo and a Play button">
-  <img src="docs/images/loutre-turbo.png" width="49%" alt="Loutre Turbo: an otter in a floating kart races down a river towards a gate">
+  <img src="docs/images/menu.png" width="49%" alt="Home screen of the Wii app: start from a blank page, start from a game, my games">
+  <img src="docs/images/growing.png" width="49%" alt="A dandelion losing its seeds at night while the game goes through five steps">
+  <img src="docs/images/ready.png" width="49%" alt="Your game is ready: the box of Turbo Otter and a Play button">
+  <img src="docs/images/turbo-otter.png" width="49%" alt="Turbo Otter: an otter in a floating kart races down a river towards a gate">
 </p>
 
-Wiimagine is a homebrew app for the Wii, in French, and a small program for your computer. You choose a kind of
-game and a mood, say your idea on the TV or on your phone, and blow (or hold A). On the computer,
+Wiimagine is a homebrew app for the Wii and a small program for your computer. You choose a kind of game and a
+mood, say your idea on the TV or on your phone, and blow (or hold A). On the computer,
 [Hermes Agent](https://github.com/NousResearch/hermes-agent) writes the game in C. The computer compiles it, lets
 an emulator play it for a minute, sends every error or crash back to be fixed, then puts the game on your Wii with
 its box. If a game stops one day, the Wii says what was happening and asks for a repaired version.
@@ -37,20 +37,20 @@ takes a few minutes. Then open the address it prints. To look around without any
 **On the Wii**
 
 ```bash
-scripts/carte-sd.sh
+scripts/sd-card.sh
 ```
 
-Copy what is in `dist/carte-sd` to the root of the SD card and open Wiimagine from the Homebrew Channel. The first
+Copy what is in `dist/sd-card` to the root of the SD card and open Wiimagine from the Homebrew Channel. The first
 time, the TV shows four digits: type them on the page of the computer. Both must be on the same network.
 
 ## Writing games
 
 A game is one C file that only knows [`wiimagine.h`](wii/lib/wiimagine.h): shapes, sprites made of letters, text,
 simple lit 3D, pads, sounds, tunes written as notes, and a few saved numbers. HOME, crashes and frozen loops are
-handled underneath. [Loutre Turbo](jeux/loutre-turbo/jeu.c) is a complete one, and the example Hermes gets.
+handled underneath. [Turbo Otter](games/turbo-otter/game.c) is a complete one, and the example Hermes gets.
 
 ```bash
-scripts/essai.sh jeux/loutre-turbo/jeu.c
+scripts/try.sh games/turbo-otter/game.c
 ```
 
 This compiles a game, plays it with random hands and leaves a report and pictures. Your own games can be written by
@@ -58,11 +58,11 @@ hand this way.
 
 | Setting | |
 | --- | --- |
-| `WIIMAGINE_AGENT` | `hermes` (default), `commande`, or `demo` |
-| `WIIMAGINE_COMMANDE` | with `commande`: any program that reads a question on its input and prints the answer |
-| `WIIMAGINE_MODELE`, `WIIMAGINE_REFLEXION` | the model and effort passed to Hermes |
-| `WIIMAGINE_REGARD=0` | skips the step where Hermes looks at a picture of the game |
-| `WIIMAGINE_DOSSIER` | where games are kept, `~/Wiimagine` by default |
+| `WIIMAGINE_AGENT` | `hermes` (default), `command`, or `demo` |
+| `WIIMAGINE_COMMAND` | with `command`: any program that reads a question on its input and prints the answer |
+| `WIIMAGINE_MODEL`, `WIIMAGINE_EFFORT` | the model and effort passed to Hermes |
+| `WIIMAGINE_LOOK=0` | skips the step where Hermes looks at a picture of the game |
+| `WIIMAGINE_HOME` | where games are kept, `~/Wiimagine` by default |
 | `WIIMAGINE_PORT` | 80, or 8014 when it is taken |
 | `WIIMAGINE_CPUS` | cores for the containers, 2 by default |
 
@@ -72,7 +72,7 @@ Experimental. Point the computer's page at the folder of your own disc copies (I
 them, never changes them, and sends the Wii only the changed files, as a patch for
 [Riivolution](https://aerialx.github.io/rvlution.net/) to use with your disc. It can turn the colours of textures and
 the pace of music in games that keep them in ordinary files. Speed, gravity and courses live inside each game's
-program and need a profile in `server/profils`. None is included yet.
+program and need a profile in `server/profiles`. None is included yet.
 
 ## Safety
 
@@ -100,7 +100,7 @@ npm test
 ```
 
 ```bash
-npm run test:atelier
+npm run test:workshop
 ```
 
 [MIT](LICENSE), with [third-party software](THIRD_PARTY.md). An amateur project, not affiliated with Nintendo.

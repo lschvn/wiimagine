@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -9,30 +9,30 @@
 </head>
 <body>
 <div class="pc">
-  <header><img src="/art/logo.svg" alt="Wiimagine"><p id="etat"></p></header>
+  <header><img src="/art/logo.svg" alt="Wiimagine"><p id="state"></p></header>
 
   <section>
-    <h2>Relier la Wii</h2>
-    <p id="relie">Ouvre Wiimagine sur la Wii et tape ici les quatre chiffres affichés sur la télé.</p>
-    <form id="relier"><input id="code" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" aria-label="Code de la télé" required><button class="vert">Relier</button><span id="reponse" role="status"></span></form>
+    <h2>Link the Wii</h2>
+    <p id="paired">Open Wiimagine on the Wii and type here the four digits shown on the TV.</p>
+    <form id="pair"><input id="code" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" aria-label="Code on the TV" required><button class="green">Link</button><span id="answer" role="status"></span></form>
   </section>
 
-  <section id="atelier" hidden>
-    <h2 id="nom"></h2>
-    <div class="travail"><img id="apercu" alt="Le jeu pendant ses essais" hidden><div><p id="dit"></p><details><summary>Détail</summary><pre id="log"></pre></details></div></div>
-  </section>
-
-  <section>
-    <h2>Tes jeux</h2>
-    <p id="aucun">Ils apparaîtront ici dès que tu en auras créé un depuis la Wii.</p>
-    <ul class="jeux" id="jeux"></ul>
-    <p class="petit" id="chez" style="margin-top:18px"></p>
+  <section id="workshop" hidden>
+    <h2 id="name"></h2>
+    <div class="job"><img id="preview" alt="The game while it is tested" hidden><div><p id="say"></p><details><summary>Details</summary><pre id="log"></pre></details></div></div>
   </section>
 
   <section>
-    <h2>Tes jeux Wii du commerce</h2>
-    <p>Pour changer un jeu que tu possèdes, indique le dossier où sont ses copies (ISO, WBFS, RVZ). Elles sont lues, jamais modifiées ni envoyées.</p>
-    <form id="ranger"><input id="dossier" autocomplete="off" spellcheck="false" aria-label="Dossier des copies" placeholder="/chemin/du/dossier"><button>Garder</button><span id="disques" role="status"></span></form>
+    <h2>Your games</h2>
+    <p id="none">They show up here once you have made one from the Wii.</p>
+    <ul class="games" id="games"></ul>
+    <p class="small" id="home" style="margin-top:18px"></p>
+  </section>
+
+  <section>
+    <h2>Your own Wii games</h2>
+    <p>To change a game you own, give the folder that holds your copies (ISO, WBFS, RVZ). They are read, never modified or sent.</p>
+    <form id="keep"><input id="folder" autocomplete="off" spellcheck="false" aria-label="Folder of the copies" placeholder="/path/to/folder"><button>Keep</button><span id="discs" role="status"></span></form>
   </section>
 </div>
 </body>

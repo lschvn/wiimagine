@@ -6,7 +6,7 @@
 enum { ST_REST, ST_FOCUS, ST_ON, ST_ON_FOCUS, ST_OFF, ST_N };
 typedef struct { RectF box; s16 img[ST_N]; } PieceDef;
 typedef struct { RectF box; u8 font; u32 color; float line, spacing; u8 align, middle, nowrap; } TextDef;
-#include "ecrans.h"
+#include "screens.h"
 
 /* ---- pack.c: textures on the SD card, one file per screen, kept once read */
 typedef struct { Tex tex; s16 x, y; } Picture;
@@ -16,7 +16,7 @@ bool packs_open(void);          /* letters and shared pictures; false: the files
 const Pack *pack(int screen);
 void packs_stop(void);
 void packs_preload(void);       /* the others, in the background */
-/* Shared pictures (screen "commun"), by piece and state. */
+/* Shared pictures (screen "common"), by piece and state. */
 void common_draw(int piece, int state, float x, float y);                    /* at its size; x, y = its box */
 void common_fit(int piece, float x, float y, float w, float h, u32 rgba);    /* the whole picture in a box */
 const Picture *common_picture(int piece, int state, RectF *box); /* box: where the picture sits, for a piece at 0, 0 */
@@ -86,7 +86,7 @@ void picture_free(Tex *t);
 void cover_draw(const Game *g, float x, float y, float w, float h, float angle, bool ring);
 const char *field(const char *text, const char *key, char *out, int size); /* "key=value" lines; NULL if absent */
 int field_int(const char *text, const char *key, int fallback);
-const char *day_text(const char *iso, char *out, int size); /* 2026-12-23 -> 23 décembre */
+const char *day_text(const char *iso, char *out, int size); /* 2026-12-23 -> December 23 */
 extern const char *const GENRES[7], *const MOODS[6], *const GENRE_NAMES[7], *const MOOD_NAMES[6];
 int index_of(const char *const *list, int n, const char *s);
 

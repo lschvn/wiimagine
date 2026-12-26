@@ -14,11 +14,11 @@ const everyone = (a: Address) => {
 
 /** Signed for each paired Wii, address included: another machine cannot say "your PC is here now". */
 export const word = (address: string, port: number) => Buffer.from(`WIIMAGINE1\nid=${config.id}\nport=${port}\n`
-  + config.wiis.slice(-8).map((w, i) => `p${i}=${createHmac('sha256', w.key).update(`ici:${config.id}:${address}:${port}`).digest('hex')}\n`).join(''));
+  + config.wiis.slice(-8).map((w, i) => `p${i}=${createHmac('sha256', w.key).update(`here:${config.id}:${address}:${port}`).digest('hex')}\n`).join(''));
 
 export function beacons(port: number) {
   const s = createSocket({ type: 'udp4', reuseAddr: true });
-  const extra = (process.env.WIIMAGINE_BALISES ?? '').split(',').filter(Boolean);
+  const extra = (process.env.WIIMAGINE_BEACONS ?? '').split(',').filter(Boolean);
   s.on('error', () => {});
   s.bind(() => {
     s.setBroadcast(true);

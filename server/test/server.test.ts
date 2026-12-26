@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-process.env.WIIMAGINE_DOSSIER = mkdtempSync(join(tmpdir(), 'wiimagine-test-'));
+process.env.WIIMAGINE_HOME = mkdtempSync(join(tmpdir(), 'wiimagine-test-'));
 const { config, fields, lines, plain } = await import('../src/config.ts');
 const { objections, outside, program } = await import('../src/check.ts');
 const { word } = await import('../src/beacon.ts');
@@ -18,8 +18,8 @@ const { card, keep, newId, game } = await import('../src/library.ts');
 const { verdict } = await import('../src/workshop.ts');
 
 test('text for the Wii is one line of letters it can draw', () => {
-  assert.equal(plain('  Une loutre\nen kart 🦦 !  ', 240), 'Une loutre en kart !');
-  assert.equal(plain('été'.normalize('NFD'), 10), 'été');
+  assert.equal(plain('  An otter\nin a kart 🦦 !  ', 240), 'An otter in a kart !');
+  assert.equal(plain('café'.normalize('NFD'), 10), 'café');
   assert.equal(plain('abcdef', 3), 'abc');
   assert.equal(lines({ a: 'x\ny', b: true, c: undefined }), 'a=x y\nb=1\n');
   assert.deepEqual(fields('a=1\nb=x=y\na=2'), { a: '1', b: 'x=y' });
@@ -27,8 +27,8 @@ test('text for the Wii is one line of letters it can draw', () => {
 
 test('programs are found in the answer, and kept inside the kit', () => {
   const ok = 'void game_init(void) {}\nvoid game_update(void) {}\nvoid game_draw(void) { wm_text(0, 0, 20, 0, WM_WHITE, "system(open) %d", 3); }\n';
-  const { code, note } = program('NOTE: **Des vagues**\n```c\n#include "wiimagine.h"\n' + ok + '```\nEnjoy!');
-  assert.equal(note, 'Des vagues');
+  const { code, note } = program('NOTE: **More waves**\n```c\n#include "wiimagine.h"\n' + ok + '```\nEnjoy!');
+  assert.equal(note, 'More waves');
   assert.deepEqual(objections(code), []);
   for (const bad of ['#include <fat.h>', '#include "/etc/passwd"', '#define H <fat.h>\n#include H', '#inc\\\nlude <fat.h>', 'const char *a = "/*";\n#include <fat.h>\nconst char *b = "*/";',
     'int main(void) { return 0; }', 'void f(void) { *(volatile int *)0x80001800 = 1; }', 'void f(void) { __asm__("nop"); }', '#define A sys##tem', '#pragma GCC poison x'])
@@ -40,27 +40,27 @@ test('programs are found in the answer, and kept inside the kit', () => {
 
 test('pairing: only the right code gives a key, and the PC proves it knows it too', () => {
   const wii = '00112233aabbccdd', nonce = 'ab'.repeat(16), hmac = (t: string) => createHmac('sha256', '0427').update(t).digest('hex');
-  const body = `wii=${wii}\nnonce=${nonce}\npreuve=${hmac(`wii:${wii}:${nonce}`)}`;
-  assert.equal(typed('0427'), 'personne');
+  const body = `wii=${wii}\nnonce=${nonce}\nproof=${hmac(`wii:${wii}:${nonce}`)}`;
+  assert.equal(typed('0427'), 'nobody');
   assert.equal(knock(body).status, 202);
-  assert.equal(typed('1234'), 'faux');
+  assert.equal(typed('1234'), 'wrong');
   assert.equal(knock(body).status, 403);
-  assert.equal(typed('0427'), 'relie');
-  const { status, text } = knock(body), { cle, preuve } = fields(text);
+  assert.equal(typed('0427'), 'paired');
+  const { status, text } = knock(body), { key, proof } = fields(text);
   assert.equal(status, 200);
-  assert.equal(preuve, hmac(`pc:${nonce}:${cle}`));
-  assert.ok(known(cle));
+  assert.equal(proof, hmac(`pc:${nonce}:${key}`));
+  assert.ok(known(key));
   assert.ok(!known('0'.repeat(32)) && !known(undefined));
   assert.equal(knock('wii=../../x').status, 400);
   for (let i = 0; i < 5; i++) { knock(body); typed('9999'); }
-  assert.equal(typed('9999'), 'attends');
+  assert.equal(typed('9999'), 'wait');
 });
 
 test('a new address of the PC is signed for each Wii, address included', () => {
   const key = '5'.repeat(32);
   config.wiis = [{ id: '0'.repeat(16), key: '4'.repeat(32), since: '' }, { id: '1'.repeat(16), key, since: '' }];
   const f = fields(word('192.168.1.20', 80).toString());
-  assert.equal(f.p1, createHmac('sha256', key).update(`ici:${config.id}:192.168.1.20:80`).digest('hex'));
+  assert.equal(f.p1, createHmac('sha256', key).update(`here:${config.id}:192.168.1.20:80`).digest('hex'));
   assert.notEqual(f.p1, fields(word('192.168.1.66', 80).toString()).p1);
   config.wiis = [];
 });
@@ -88,7 +88,7 @@ test('textures turn, and what is not a texture is left alone', () => {
 });
 
 test('discs are recognised by their first bytes, music by its header', () => {
-  const dir = process.env.WIIMAGINE_DOSSIER!, iso = Buffer.alloc(0x400);
+  const dir = process.env.WIIMAGINE_HOME!, iso = Buffer.alloc(0x400);
   iso.write('RXXE01', 0); iso.writeUInt32BE(0x5d1c9ea3, 0x18); iso.write('A Made Up Game', 0x20);
   writeFileSync(join(dir, 'a.iso'), iso);
   assert.deepEqual(header(join(dir, 'a.iso')), { id: 'RXXE01', name: 'A Made Up Game' });
@@ -115,20 +115,20 @@ test('pictures: to the Wii and back, a cover, and telling an empty screen', () =
 });
 
 test('games are kept with all their versions', () => {
-  assert.equal(newId('Élan d’été !'), 'elan-d-ete');
-  const g = { id: 'elan', nom: 'Élan', idee: 'Un élan.', genre: 'course', ambiance: 'nature', joueurs: 2, difficulte: 1, date: '2026-12-26', disque: false, titre: false, revision: 0, versions: [] };
-  assert.equal(keep(g, { program: Buffer.from('un'), source: 'a' }, 'Première version'), 1);
-  assert.equal(keep(g, { program: Buffer.from('deux'), source: 'b' }, 'Plus de neige|et de vent'), 2);
-  assert.equal(game('elan')?.versions.length, 2);
-  assert.match(card(g), /revision=2\n(scores=.*\n)?version=1\|2\|[0-9a-f]+\|Première version\nversion=2\|4\|/);
-  assert.equal(game('../elan'), null);
-  assert.equal(newId('Elan'), 'elan-2');
+  assert.equal(newId('Déjà Vu’s Café!'), 'deja-vu-s-cafe');
+  const g = { id: 'cafe', name: 'Café', idea: 'A cup hops.', genre: 'racing', mood: 'nature', players: 2, difficulty: 1, date: '2026-12-26', disc: false, title: false, revision: 0, versions: [] };
+  assert.equal(keep(g, { program: Buffer.from('12'), source: 'a' }, 'First version'), 1);
+  assert.equal(keep(g, { program: Buffer.from('1234'), source: 'b' }, 'More snow|and wind'), 2);
+  assert.equal(game('cafe')?.versions.length, 2);
+  assert.match(card(g), /revision=2\n(scores=.*\n)?version=1\|2\|[0-9a-f]+\|First version\nversion=2\|4\|/);
+  assert.equal(game('../cafe'), null);
+  assert.equal(newId('Cafe'), 'cafe-2');
 });
 
 test('what went wrong is told in words', () => {
   const t = { end: 'ok' as const, where: '', moments: [], seconds: 60, leak: 0, pictures: [], exception: 0 };
   assert.equal(verdict(t), '');
-  assert.match(verdict({ ...t, end: 'crash', exception: 3, where: 'game_update at jeu.c:12', moments: ['1.0 s: Départ'] }), /crashed[\s\S]*jeu\.c:12[\s\S]*Départ/);
+  assert.match(verdict({ ...t, end: 'crash', exception: 3, where: 'game_update at game.c:12', moments: ['1.0 s: Start'] }), /crashed[\s\S]*game\.c:12[\s\S]*Start/);
   assert.match(verdict({ ...t, end: 'frozen' }), /froze/);
   assert.match(verdict({ ...t, leak: 9e6 }), /memory/);
 });

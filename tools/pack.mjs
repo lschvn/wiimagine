@@ -1,20 +1,20 @@
 #!/usr/bin/env node
 // Turns the baked pictures (wii/art) into what the Wii reads fast:
 //   wii/build/data/<screen>.scr   textures in the GPU's own tiled formats
-//   wii/build/data/lettres.bin    every size of letter for the app
-//   wii/build/gen/lettres_jeu.bin the two sizes that ship inside each game
-//   wii/build/gen/ecrans.h        where everything goes
+//   wii/build/data/letters.bin    every size of letter for the app
+//   wii/build/gen/letters_game.bin the two sizes that ship inside each game
+//   wii/build/gen/screens.h        where everything goes
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodePng } from '../server/src/png.ts';
 
-const racine = join(dirname(fileURLToPath(import.meta.url)), '..'), art = join(racine, 'wii/art');
-const data = join(racine, 'wii/build/data'), gen = join(racine, 'wii/build/gen');
+const root = join(dirname(fileURLToPath(import.meta.url)), '..'), art = join(root, 'wii/art');
+const data = join(root, 'wii/build/data'), gen = join(root, 'wii/build/gen');
 mkdirSync(data, { recursive: true });
 mkdirSync(gen, { recursive: true });
-const plan = JSON.parse(readFileSync(join(art, 'ecrans.json'), 'utf8'));
-const lire = (...p) => decodePng(readFileSync(join(art, ...p)));
+const plan = JSON.parse(readFileSync(join(art, 'screens.json'), 'utf8'));
+const load = (...p) => decodePng(readFileSync(join(art, ...p)));
 const RGB565 = 4, RGBA8 = 6, I8 = 1;
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + .5) / 16 - .5);
@@ -42,15 +42,15 @@ function rgba8({ w, h, rgba }) {
   }
   return out;
 }
-function i8(w, h, gris) {
+function i8(w, h, grey) {
   const out = Buffer.alloc(w * h);
   let o = 0;
-  for (let by = 0; by < h; by += 4) for (let bx = 0; bx < w; bx += 8) for (let y = by; y < by + 4; y++) for (let x = bx; x < bx + 8; x++) out[o++] = gris[y * w + x];
+  for (let by = 0; by < h; by += 4) for (let bx = 0; bx < w; bx += 8) for (let y = by; y < by + 4; y++) for (let x = bx; x < bx + 8; x++) out[o++] = grey[y * w + x];
   return out;
 }
 /** Transparent pixels take the colour of their neighbours: no dark fringe once filtered. */
-function saigner({ w, h, rgba }) {
-  for (let tour = 0; tour < 2; tour++) {
+function bleed({ w, h, rgba }) {
+  for (let pass = 0; pass < 2; pass++) {
     const src = rgba.slice();
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const k = (y * w + x) * 4;
@@ -66,93 +66,93 @@ function saigner({ w, h, rgba }) {
     }
   }
 }
-const aligne = (n) => (n + 31) & ~31;
+const align = (n) => (n + 31) & ~31;
 
 /** A pack: "WMSC", count, then {w, h, format, x, y, offset} and the textures. */
-function paquet(images) {
-  let at = aligne(8 + images.length * 16);
-  const tete = Buffer.alloc(at);
-  tete.write('WMSC', 0, 'latin1');
-  tete.writeUInt32BE(images.length, 4);
-  const corps = [tete];
+function bundle(images) {
+  let at = align(8 + images.length * 16);
+  const head = Buffer.alloc(at);
+  head.write('WMSC', 0, 'latin1');
+  head.writeUInt32BE(images.length, 4);
+  const parts = [head];
   images.forEach(({ w, h, x, y, fmt, tex }, i) => {
     const o = 8 + i * 16;
-    [w, h].forEach((v, k) => tete.writeUInt16BE(v, o + k * 2));
-    [x, y].forEach((v, k) => tete.writeInt16BE(v, o + 4 + k * 2));
-    tete.writeUInt32BE(fmt, o + 8);
-    tete.writeUInt32BE(at, o + 12);
-    corps.push(tex);
+    [w, h].forEach((v, k) => head.writeUInt16BE(v, o + k * 2));
+    [x, y].forEach((v, k) => head.writeInt16BE(v, o + 4 + k * 2));
+    head.writeUInt32BE(fmt, o + 8);
+    head.writeUInt32BE(at, o + 12);
+    parts.push(tex);
     at += tex.length;
   });
-  return Buffer.concat(corps);
+  return Buffer.concat(parts);
 }
 
-const ETATS = ['', 'vise', 'choisi', 'choisi+vise', 'eteint'];
-const h = ['// Written by tools/pack.mjs from design/ecrans.mjs. Do not edit.', '#pragma once', ''];
-const noms = Object.keys(plan.ecrans), maj = (s) => s.toUpperCase().replace(/[^A-Z0-9]/g, '_');
-h.push(`enum { ${noms.map((n) => 'S_' + maj(n)).join(', ')}, S_COUNT };`, '');
-const police = (t) => {
-  const i = plan.lettres.findIndex((l) => l.corps === t.taille && l.gras === t.gras);
-  if (i < 0) throw new Error(`no letters for ${t.nom}: ${t.taille}/${t.gras}`);
+const STATES = ['', 'focus', 'on', 'on+focus', 'off'];
+const h = ['// Written by tools/pack.mjs from design/screens.mjs. Do not edit.', '#pragma once', ''];
+const names = Object.keys(plan.screens), upper = (s) => s.toUpperCase().replace(/[^A-Z0-9]/g, '_');
+h.push(`enum { ${names.map((n) => 'S_' + upper(n)).join(', ')}, S_COUNT };`, '');
+const font = (t) => {
+  const i = plan.letters.findIndex((l) => l.size === t.size && l.weight === t.weight);
+  if (i < 0) throw new Error(`no letters for ${t.name}: ${t.size}/${t.weight}`);
   return i;
 };
-h.push(`enum { ${plan.lettres.map((l) => `F${l.corps}_${l.gras}`).join(', ')}, F_COUNT };`, '');
+h.push(`enum { ${plan.letters.map((l) => `F${l.size}_${l.weight}`).join(', ')}, F_COUNT };`, '');
 let total = 0;
 const f1 = (v) => (+v).toFixed(2).replace(/\.?0+$/, '') + (Number.isInteger(+(+v).toFixed(2)) ? '.f' : 'f');
 const tables = { P: [], T: [], Z: [] };
-for (const [nom, e] of Object.entries(plan.ecrans)) {
-  const images = [], N = maj(nom);
-  if (e.fond) { const im = lire(nom, 'fond.png'); images.push({ w: im.w, h: im.h, x: 0, y: 0, fmt: RGB565, tex: rgb565(im) }); }
-  const lignes = [];
+for (const [name, e] of Object.entries(plan.screens)) {
+  const images = [], N = upper(name);
+  if (e.background) { const im = load(name, 'background.png'); images.push({ w: im.w, h: im.h, x: 0, y: 0, fmt: RGB565, tex: rgb565(im) }); }
+  const rows = [];
   for (const p of e.pieces) {
-    const idx = ETATS.map(() => -1);
-    for (const s of p.etats) {
-      const im = lire(nom, s.fichier + '.png');
-      saigner(im);
-      idx[ETATS.indexOf(s.etat)] = images.length;
+    const idx = STATES.map(() => -1);
+    for (const s of p.states) {
+      const im = load(name, s.file + '.png');
+      bleed(im);
+      idx[STATES.indexOf(s.state)] = images.length;
       images.push({ w: im.w, h: im.h, x: s.x, y: s.y, fmt: RGBA8, tex: rgba8(im) });
     }
-    lignes.push(`{{${p.boite.map(f1).join(',')}},{${idx.join(',')}}}`);
+    rows.push(`{{${p.box.map(f1).join(',')}},{${idx.join(',')}}}`);
   }
-  const scr = paquet(images);
-  writeFileSync(join(data, nom + '.scr'), scr);
+  const scr = bundle(images);
+  writeFileSync(join(data, name + '.scr'), scr);
   total += scr.length;
-  if (e.pieces.length) h.push(`enum { ${e.pieces.map((p) => `P_${N}_${maj(p.nom)}`).join(', ')}, P_${N}_COUNT };`, `static const PieceDef PIECES_${N}[] = { ${lignes.join(', ')} };`);
-  if (e.textes.length) h.push(`enum { ${e.textes.map((t) => `T_${N}_${maj(t.nom)}`).join(', ')} };`, `static const TextDef TEXTS_${N}[] = { ${e.textes.map((t) => `{{${t.boite.map(f1).join(',')}},${police(t)},0x${t.couleur.slice(1)}ff,${f1(t.ligne)},${f1(t.espace)},${{ left: 0, center: 1, right: 2 }[t.sens]},${+t.milieu},${+t.nowrap}}`).join(', ')} };`);
-  if (e.zones.length) h.push(`enum { ${e.zones.map((z) => `Z_${N}_${maj(z.nom)}`).join(', ')} };`, `static const RectF ZONES_${N}[] = { ${e.zones.map((z) => `{${z.boite.map(f1).join(',')}}`).join(', ')} };`);
+  if (e.pieces.length) h.push(`enum { ${e.pieces.map((p) => `P_${N}_${upper(p.name)}`).join(', ')}, P_${N}_COUNT };`, `static const PieceDef PIECES_${N}[] = { ${rows.join(', ')} };`);
+  if (e.texts.length) h.push(`enum { ${e.texts.map((t) => `T_${N}_${upper(t.name)}`).join(', ')} };`, `static const TextDef TEXTS_${N}[] = { ${e.texts.map((t) => `{{${t.box.map(f1).join(',')}},${font(t)},0x${t.colour.slice(1)}ff,${f1(t.line)},${f1(t.space)},${{ left: 0, center: 1, right: 2 }[t.align]},${+t.middle},${+t.nowrap}}`).join(', ')} };`);
+  if (e.zones.length) h.push(`enum { ${e.zones.map((z) => `Z_${N}_${upper(z.name)}`).join(', ')} };`, `static const RectF ZONES_${N}[] = { ${e.zones.map((z) => `{${z.box.map(f1).join(',')}}`).join(', ')} };`);
   tables.P.push(e.pieces.length ? `{PIECES_${N}, P_${N}_COUNT}` : '{0, 0}');
   h.push('');
 }
-h.push(`static const char *const SCREEN_FILES[S_COUNT] = { ${noms.map((n) => JSON.stringify(n)).join(', ')} };`);
+h.push(`static const char *const SCREEN_FILES[S_COUNT] = { ${names.map((n) => JSON.stringify(n)).join(', ')} };`);
 h.push(`static const struct { const PieceDef *p; int n; } SCREEN_PIECES[S_COUNT] = { ${tables.P.join(', ')} };`, '');
-writeFileSync(join(gen, 'ecrans.h'), h.join('\n'));
+writeFileSync(join(gen, 'screens.h'), h.join('\n'));
 
 /** "WMLT", count, then per font a 32-byte header; 12-byte glyphs {code, x, y, advance*64, w, h, dx, dy}. */
-function lettres(liste) {
-  const G = 12, tetes = aligne(8 + liste.length * 32);
-  let at = tetes;
-  const tete = Buffer.alloc(tetes), corps = [tete];
-  tete.write('WMLT', 0, 'latin1');
-  tete.writeUInt32BE(liste.length, 4);
-  liste.forEach((l, i) => {
-    const im = lire('lettres', `${l.corps}-${l.gras}.png`), gris = new Uint8Array(im.w * im.h).map((_, k) => im.rgba[k * 4]);
-    const gl = Buffer.alloc(aligne(l.glyphes.length * G));
-    l.glyphes.sort((a, b) => a[0] - b[0]).forEach(([code, x, y, w, hh, dx, dy, av], k) => {
+function letters(list) {
+  const G = 12, start = align(8 + list.length * 32);
+  let at = start;
+  const head = Buffer.alloc(start), parts = [head];
+  head.write('WMLT', 0, 'latin1');
+  head.writeUInt32BE(list.length, 4);
+  list.forEach((l, i) => {
+    const im = load('letters', `${l.size}-${l.weight}.png`), grey = new Uint8Array(im.w * im.h).map((_, k) => im.rgba[k * 4]);
+    const gl = Buffer.alloc(align(l.glyphs.length * G));
+    l.glyphs.sort((a, b) => a[0] - b[0]).forEach(([code, x, y, w, hh, dx, dy, av], k) => {
       const o = k * G;
       gl.writeUInt16BE(code, o); gl.writeUInt16BE(x, o + 2); gl.writeUInt16BE(y, o + 4);
       gl.writeUInt16BE(Math.round(av * 64), o + 6);
       gl[o + 8] = w; gl[o + 9] = hh; gl.writeInt8(dx, o + 10); gl.writeInt8(dy, o + 11);
     });
-    const o = 8 + i * 32, tex = i8(im.w, im.h, gris);
-    [l.corps, l.gras, Math.round(l.haut * 64), Math.round(l.bas * 64), Math.round(l.espace * 64), im.w, im.h, l.glyphes.length].forEach((v, k) => tete.writeUInt16BE(v, o + k * 2));
-    tete.writeUInt32BE(at, o + 16);
-    tete.writeUInt32BE(at + gl.length, o + 20);
-    corps.push(gl, tex);
+    const o = 8 + i * 32, tex = i8(im.w, im.h, grey);
+    [l.size, l.weight, Math.round(l.up * 64), Math.round(l.down * 64), Math.round(l.space * 64), im.w, im.h, l.glyphs.length].forEach((v, k) => head.writeUInt16BE(v, o + k * 2));
+    head.writeUInt32BE(at, o + 16);
+    head.writeUInt32BE(at + gl.length, o + 20);
+    parts.push(gl, tex);
     at += gl.length + tex.length;
   });
-  return Buffer.concat(corps);
+  return Buffer.concat(parts);
 }
-const toutes = lettres(plan.lettres);
-writeFileSync(join(data, 'lettres.bin'), toutes);
-writeFileSync(join(gen, 'lettres_jeu.bin'), lettres(plan.lettres.filter((l) => l.gras === 800 && (l.corps === 20 || l.corps === 40))));
-console.log(`${noms.length} screens, ${(total / 1e6).toFixed(1)} MB of textures, ${(toutes.length / 1e3).toFixed(0)} kB of letters`);
+const all = letters(plan.letters);
+writeFileSync(join(data, 'letters.bin'), all);
+writeFileSync(join(gen, 'letters_game.bin'), letters(plan.letters.filter((l) => l.weight === 800 && (l.size === 20 || l.size === 40))));
+console.log(`${names.length} screens, ${(total / 1e6).toFixed(1)} MB of textures, ${(all.length / 1e3).toFixed(0)} kB of letters`);

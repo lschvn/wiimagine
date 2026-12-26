@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Photographs the design (design/ecrans.mjs) for the Wii, with a local Chrome.
+// Photographs the design (design/screens.mjs) for the Wii, with a local Chrome.
 //
 //   node tools/bake.mjs            every screen and the letters, into wii/art/
-//   node tools/bake.mjs genre pret only these ones
+//   node tools/bake.mjs genre ready only these ones
 //
 // The Wii shows 640 x 480 pixels stretched to 16:9. The design is 854 x 480, so the pictures
 // are taken at twice the size, then averaged down on the Wii's own pixel grid.
@@ -12,10 +12,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ECRANS, LETTRES } from '../design/ecrans.mjs';
+import { SCREENS, LETTERS } from '../design/screens.mjs';
 import { decodePng, encodePng } from '../server/src/png.ts';
 
-const racine = join(dirname(fileURLToPath(import.meta.url)), '..'), design = join(racine, 'design'), sortie = join(racine, 'wii', 'art');
+const root = join(dirname(fileURLToPath(import.meta.url)), '..'), design = join(root, 'design'), art = join(root, 'wii', 'art');
 const L = 854, H = 480, W = 640, ZOOM = 2;
 const chrome = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser']
   .find((p) => p && existsSync(p));
@@ -31,23 +31,23 @@ const site = createServer((req, res) => {
 });
 await new Promise((ok) => site.listen(0, '127.0.0.1', ok));
 
-const profil = mkdtempSync(join(tmpdir(), 'wiimagine-bake-'));
-const nav = spawn(chrome, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--remote-debugging-port=0', `--user-data-dir=${profil}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
-const adresse = await new Promise((ok, non) => {
+const profile = mkdtempSync(join(tmpdir(), 'wiimagine-bake-'));
+const browser = spawn(chrome, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+const address = await new Promise((ok, no) => {
   let t = '';
-  nav.stderr.on('data', (d) => { t += d; const m = t.match(/ws:\/\/\S+/); if (m) ok(m[0]); });
-  nav.on('exit', () => non(new Error('Chrome stopped: ' + t.slice(-400))));
+  browser.stderr.on('data', (d) => { t += d; const m = t.match(/ws:\/\/\S+/); if (m) ok(m[0]); });
+  browser.on('exit', () => no(new Error('Chrome stopped: ' + t.slice(-400))));
 });
-const ws = new WebSocket(adresse), attente = new Map();
+const ws = new WebSocket(address), waiting = new Map();
 let n = 0;
 await new Promise((ok) => ws.addEventListener('open', ok));
 ws.addEventListener('message', ({ data }) => {
-  const m = JSON.parse(data), a = attente.get(m.id);
+  const m = JSON.parse(data), a = waiting.get(m.id);
   if (!a) return;
-  attente.delete(m.id);
+  waiting.delete(m.id);
   m.error ? a[1](new Error(m.error.message)) : a[0](m.result);
 });
-const cdp = (method, params = {}, sessionId) => new Promise((ok, non) => { attente.set(++n, [ok, non]); ws.send(JSON.stringify({ id: n, method, params, sessionId })); });
+const cdp = (method, params = {}, sessionId) => new Promise((ok, no) => { waiting.set(++n, [ok, no]); ws.send(JSON.stringify({ id: n, method, params, sessionId })); });
 const { targetId } = await cdp('Target.createTarget', { url: `http://127.0.0.1:${site.address().port}/` });
 const { sessionId } = await cdp('Target.attachToTarget', { targetId, flatten: true });
 const page = (m, p) => cdp(m, p, sessionId);
@@ -59,19 +59,19 @@ const js = async (expression) => {
 await page('Page.enable');
 await new Promise((ok) => setTimeout(ok, 300));
 
-const taille = (h, w = L) => page('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: ZOOM, mobile: false });
+const resize = (h, w = L) => page('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: ZOOM, mobile: false });
 await js(`(() => { const s = document.createElement('style'); s.textContent = \`
   *{animation:none!important;transition:none!important}
   [data-t]{color:transparent!important;-webkit-text-stroke-color:transparent!important;text-shadow:none!important}
-  .seulement-choisi{display:none!important}.choisi>.seulement-choisi{display:grid!important}
-  .fond [data-w],.fond [data-w] *{visibility:hidden!important}
+  .only-on{display:none!important}.on>.only-on{display:grid!important}
+  .background [data-w],.background [data-w] *{visibility:hidden!important}
   .piece,.piece *{visibility:hidden}.piece{background:none!important}
-  .piece .montre,.piece .montre *{visibility:visible}
+  .piece .shown,.piece .shown *{visibility:visible}
 \`; document.head.append(s); })()`);
 
-/** Averages a capture down on the Wii's grid. `grille` is the number of pixels across 854. */
-function reduire(img, cx, cy, x0, y0, w, h, grille = W) {
-  const out = new Uint8Array(w * h * 4), kx = (L / grille) * ZOOM, ky = ZOOM;
+/** Averages a capture down on the Wii's grid. `grid` is the number of pixels across 854. */
+function shrink(img, cx, cy, x0, y0, w, h, grid = W) {
+  const out = new Uint8Array(w * h * 4), kx = (L / grid) * ZOOM, ky = ZOOM;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const ax = (x0 + x) * kx - cx * ZOOM, bx = ax + kx, ay = (y0 + y) * ky - cy * ZOOM, by = ay + ky;
     let r = 0, g = 0, b = 0, a = 0, s = 0;
@@ -88,114 +88,114 @@ function reduire(img, cx, cy, x0, y0, w, h, grille = W) {
   return { w, h, rgba: out };
 }
 const photo = async (x, y, w, h) => decodePng(Buffer.from((await page('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, clip: { x, y, width: w, height: h, scale: 1 } })).data, 'base64'));
-const transparent = (oui) => page('Emulation.setDefaultBackgroundColorOverride', oui ? { color: { r: 0, g: 0, b: 0, a: 0 } } : {});
-const png = (dossier, nom, img, sansAlpha) => {
-  mkdirSync(join(sortie, dossier), { recursive: true });
+const transparent = (yes) => page('Emulation.setDefaultBackgroundColorOverride', yes ? { color: { r: 0, g: 0, b: 0, a: 0 } } : {});
+const png = (folder, name, img, noAlpha) => {
+  mkdirSync(join(art, folder), { recursive: true });
   const { w, h, rgba } = img;
-  writeFileSync(join(sortie, dossier, nom + '.png'), sansAlpha ? encodePng(w, h, rgba.filter((_, i) => i % 4 !== 3), 3) : encodePng(w, h, rgba, 4));
+  writeFileSync(join(art, folder, name + '.png'), noAlpha ? encodePng(w, h, rgba.filter((_, i) => i % 4 !== 3), 3) : encodePng(w, h, rgba, 4));
 };
 
-const planFichier = join(sortie, 'ecrans.json');
-const plan = existsSync(planFichier) ? JSON.parse(readFileSync(planFichier, 'utf8')) : { ecrans: {}, lettres: [] };
-const voulus = process.argv.slice(2);
-const SANS_FOND = new Set(['commun', 'qr', 'boite']);
+const planFile = join(art, 'screens.json');
+const plan = existsSync(planFile) ? JSON.parse(readFileSync(planFile, 'utf8')) : { screens: {}, letters: [] };
+const wanted = process.argv.slice(2);
+const NO_BACKGROUND = new Set(['common', 'qr', 'dialog']);
 
-for (const [nom, dessine] of Object.entries(ECRANS)) {
-  if (voulus.length && !voulus.includes(nom)) continue;
-  const haut = nom === 'commun' ? 760 : H;
-  await taille(haut);
-  await js(`(async () => { document.body.innerHTML = ${JSON.stringify(dessine())}; await document.fonts.ready;
+for (const [name, draw] of Object.entries(SCREENS)) {
+  if (wanted.length && !wanted.includes(name)) continue;
+  const tall = name === 'common' ? 760 : H;
+  await resize(tall);
+  await js(`(async () => { document.body.innerHTML = ${JSON.stringify(draw())}; await document.fonts.ready;
     await Promise.all([...document.images].map((i) => i.decode()));
     const urls = [...document.querySelectorAll('*')].flatMap((e) => [...getComputedStyle(e).backgroundImage.matchAll(/url\\("([^"]+)"\\)/g)].map((m) => m[1]));
     await Promise.all([...new Set(urls)].map((u) => { const i = new Image(); i.src = u; return i.decode(); }));
-    await document.fonts.load('500 16px Rond'); await document.fonts.load('700 16px Rond'); await document.fonts.load('800 16px Rond');
+    await document.fonts.load('500 16px Round'); await document.fonts.load('700 16px Round'); await document.fonts.load('800 16px Round');
     await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); })()`);
-  rmSync(join(sortie, nom), { recursive: true, force: true });
-  const infos = await js(`(() => { const e = document.querySelector('.e'), r = (x) => { const b = x.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map((v) => +v.toFixed(2)); };
-    return { w: [...e.querySelectorAll('[data-w]')].map((x) => ({ nom: x.dataset.w, etats: (x.dataset.s || '').split(',').filter(Boolean), boite: r(x) })),
-      t: [...e.querySelectorAll('[data-t]')].map((x) => { const c = getComputedStyle(x); const col = getComputedStyle(x.parentElement).color; return { nom: x.dataset.t, boite: r(x), taille: parseFloat(c.fontSize), gras: +c.fontWeight, ligne: +(parseFloat(c.lineHeight) || parseFloat(c.fontSize) * 1.25).toFixed(2), espace: +(parseFloat(c.letterSpacing) || 0).toFixed(3), sens: x.dataset.a || 'left', milieu: x.dataset.v === 'middle', nowrap: c.whiteSpace === 'nowrap' || c.textWrapMode === 'nowrap' }; }),
-      z: [...e.querySelectorAll('[data-z]')].map((x) => ({ nom: x.dataset.z, boite: r(x) })) }; })()`);
+  rmSync(join(art, name), { recursive: true, force: true });
+  const info = await js(`(() => { const e = document.querySelector('.e'), r = (x) => { const b = x.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map((v) => +v.toFixed(2)); };
+    return { w: [...e.querySelectorAll('[data-w]')].map((x) => ({ name: x.dataset.w, states: (x.dataset.s || '').split(',').filter(Boolean), box: r(x) })),
+      t: [...e.querySelectorAll('[data-t]')].map((x) => { const c = getComputedStyle(x); const col = getComputedStyle(x.parentElement).color; return { name: x.dataset.t, box: r(x), size: parseFloat(c.fontSize), weight: +c.fontWeight, line: +(parseFloat(c.lineHeight) || parseFloat(c.fontSize) * 1.25).toFixed(2), space: +(parseFloat(c.letterSpacing) || 0).toFixed(3), align: x.dataset.a || 'left', middle: x.dataset.v === 'middle', nowrap: c.whiteSpace === 'nowrap' || c.textWrapMode === 'nowrap' }; }),
+      z: [...e.querySelectorAll('[data-z]')].map((x) => ({ name: x.dataset.z, box: r(x) })) }; })()`);
   // The colours are hidden while photographing: read them with the rule off.
-  const couleurs = await js(`(() => { const s = [...document.styleSheets].find((s) => !s.href); s.disabled = true; const c = [...document.querySelectorAll('[data-t]')].map((x) => getComputedStyle(x).color); s.disabled = false; return c; })()`);
-  infos.t.forEach((t, i) => { t.couleur = '#' + couleurs[i].match(/\d+/g).slice(0, 3).map((v) => (+v).toString(16).padStart(2, '0')).join(''); });
-  const e = { fond: !SANS_FOND.has(nom), pieces: [], textes: infos.t, zones: infos.z };
-  if (e.fond) {
+  const colours = await js(`(() => { const s = [...document.styleSheets].find((s) => !s.href); s.disabled = true; const c = [...document.querySelectorAll('[data-t]')].map((x) => getComputedStyle(x).color); s.disabled = false; return c; })()`);
+  info.t.forEach((t, i) => { t.colour = '#' + colours[i].match(/\d+/g).slice(0, 3).map((v) => (+v).toString(16).padStart(2, '0')).join(''); });
+  const e = { background: !NO_BACKGROUND.has(name), pieces: [], texts: info.t, zones: info.z };
+  if (e.background) {
     await transparent(false);
-    await js(`document.querySelector('.e').classList.add('fond')`);
-    png(nom, 'fond', reduire(await photo(0, 0, L, H), 0, 0, 0, 0, W, H), true);
-    await js(`document.querySelector('.e').classList.remove('fond')`);
+    await js(`document.querySelector('.e').classList.add('background')`);
+    png(name, 'background', shrink(await photo(0, 0, L, H), 0, 0, 0, 0, W, H), true);
+    await js(`document.querySelector('.e').classList.remove('background')`);
   }
   await transparent(true);
   await js(`document.querySelector('.e').classList.add('piece')`);
-  for (const w of infos.w) {
-    const piece = { nom: w.nom, boite: w.boite, etats: [] };
-    const [bx, by, bw, bh] = w.boite, m = w.nom === 'cadre' ? 44 : 18;
-    const cx = Math.max(0, Math.floor(bx - m)), cy = Math.max(0, Math.floor(by - m)), cw = Math.min(L, Math.ceil(bx + bw + m)) - cx, ch = Math.min(haut, Math.ceil(by + bh + m)) - cy;
-    for (const etat of ['', ...w.etats]) {
-      await js(`(() => { const x = document.querySelector('[data-w="${w.nom}"]'); x.classList.add('montre', ...${JSON.stringify(etat.split('+').filter(Boolean))}); return new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); })()`);
+  for (const w of info.w) {
+    const piece = { name: w.name, box: w.box, states: [] };
+    const [bx, by, bw, bh] = w.box, m = w.name === 'frame' ? 44 : 18;
+    const cx = Math.max(0, Math.floor(bx - m)), cy = Math.max(0, Math.floor(by - m)), cw = Math.min(L, Math.ceil(bx + bw + m)) - cx, ch = Math.min(tall, Math.ceil(by + bh + m)) - cy;
+    for (const state of ['', ...w.states]) {
+      await js(`(() => { const x = document.querySelector('[data-w="${w.name}"]'); x.classList.add('shown', ...${JSON.stringify(state.split('+').filter(Boolean))}); return new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); })()`);
       const img = await photo(cx, cy, cw, ch);
-      await js(`document.querySelector('[data-w="${w.nom}"]').classList.remove('montre', ...${JSON.stringify(etat.split('+').filter(Boolean))})`);
+      await js(`document.querySelector('[data-w="${w.name}"]').classList.remove('shown', ...${JSON.stringify(state.split('+').filter(Boolean))})`);
       const x0 = Math.floor(cx * W / L), x1 = Math.ceil((cx + cw) * W / L);
-      const r = reduire(img, cx, cy, x0, cy, x1 - x0, ch);
+      const r = shrink(img, cx, cy, x0, cy, x1 - x0, ch);
       let a = r.w, b = r.h, c = -1, d = -1;
       for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) if (r.rgba[(y * r.w + x) * 4 + 3] > 2) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); }
-      if (c < 0) throw new Error(`${nom}/${w.nom} ${etat}: empty picture`);
-      const coupe = { w: c - a + 1, h: d - b + 1, rgba: new Uint8Array((c - a + 1) * (d - b + 1) * 4) };
-      for (let y = 0; y < coupe.h; y++) coupe.rgba.set(r.rgba.subarray(((y + b) * r.w + a) * 4, ((y + b) * r.w + a + coupe.w) * 4), y * coupe.w * 4);
-      const fichier = w.nom + (etat ? '-' + etat.replace('+', '-') : '');
-      png(nom, fichier, coupe);
-      piece.etats.push({ etat, fichier, x: x0 + a, y: cy + b, w: coupe.w, h: coupe.h });
+      if (c < 0) throw new Error(`${name}/${w.name} ${state}: empty picture`);
+      const cut = { w: c - a + 1, h: d - b + 1, rgba: new Uint8Array((c - a + 1) * (d - b + 1) * 4) };
+      for (let y = 0; y < cut.h; y++) cut.rgba.set(r.rgba.subarray(((y + b) * r.w + a) * 4, ((y + b) * r.w + a + cut.w) * 4), y * cut.w * 4);
+      const file = w.name + (state ? '-' + state.replace('+', '-') : '');
+      png(name, file, cut);
+      piece.states.push({ state, file, x: x0 + a, y: cy + b, w: cut.w, h: cut.h });
     }
     e.pieces.push(piece);
   }
-  plan.ecrans[nom] = e;
-  console.log(`${nom.padEnd(10)} ${e.pieces.reduce((s, p) => s + p.etats.length, 0)} pieces, ${e.textes.length} texts, ${e.zones.length} zones`);
+  plan.screens[name] = e;
+  console.log(`${name.padEnd(10)} ${e.pieces.reduce((s, p) => s + p.states.length, 0)} pieces, ${e.texts.length} texts, ${e.zones.length} zones`);
 }
 
-if (!voulus.length || voulus.includes('lettres')) {
+if (!wanted.length || wanted.includes('letters')) {
   // Letters: twice as wide as the screen's own pixels, so that text can sit anywhere and stay sharp.
   const G = W * 2, codes = [];
   for (let c = 33; c < 127; c++) codes.push(c);
   for (let c = 0xa1; c < 0x100; c++) if (c !== 0xad) codes.push(c);
   codes.push(0x152, 0x153, 0x178, 0x2013, 0x2014, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2026, 0x20ac);
-  plan.lettres = [];
-  rmSync(join(sortie, 'lettres'), { recursive: true, force: true });
-  for (const [corps, gras] of LETTRES) {
-    const liste = corps >= 62 ? codes.filter((c) => c >= 48 && c < 58) : codes;
-    const pas = Math.ceil(corps * 1.5 * G / L) + 8, parLigne = Math.floor((L * G / L) / pas), hautLigne = Math.ceil(corps * 1.6) + 4;
-    await taille(Math.ceil(liste.length / parLigne) * hautLigne);
-    const mesure = await js(`(async () => { const c = document.createElement('canvas').getContext('2d'); await document.fonts.load('${gras} ${corps}px Rond'); c.font = '${gras} ${corps}px Rond';
-      const m = c.measureText('Hg'), av = (t) => c.measureText(t).width; const haut = m.fontBoundingBoxAscent, bas = m.fontBoundingBoxDescent;
-      document.body.innerHTML = '<div class="e" style="overflow:visible;height:auto">' + ${JSON.stringify(liste)}.map((k, i) => '<span style="position:absolute;white-space:pre;color:#fff;font:${gras} ${corps}px/' + (haut + bas) + 'px Rond;left:' + ((i % ${parLigne}) * ${pas} + 4) * ${L / G} + 'px;top:' + (Math.floor(i / ${parLigne}) * ${hautLigne} + 2) + 'px">' + (k === 60 ? '&lt;' : k === 38 ? '&amp;' : String.fromCodePoint(k)) + '</span>').join('') + '</div>';
+  plan.letters = [];
+  rmSync(join(art, 'letters'), { recursive: true, force: true });
+  for (const [size, weight] of LETTERS) {
+    const list = size >= 62 ? codes.filter((c) => c >= 48 && c < 58) : codes;
+    const pitch = Math.ceil(size * 1.5 * G / L) + 8, perLine = Math.floor((L * G / L) / pitch), lineHeight = Math.ceil(size * 1.6) + 4;
+    await resize(Math.ceil(list.length / perLine) * lineHeight);
+    const measure = await js(`(async () => { const c = document.createElement('canvas').getContext('2d'); await document.fonts.load('${weight} ${size}px Round'); c.font = '${weight} ${size}px Round';
+      const m = c.measureText('Hg'), av = (t) => c.measureText(t).width; const up = m.fontBoundingBoxAscent, down = m.fontBoundingBoxDescent;
+      document.body.innerHTML = '<div class="e" style="overflow:visible;height:auto">' + ${JSON.stringify(list)}.map((k, i) => '<span style="position:absolute;white-space:pre;color:#fff;font:${weight} ${size}px/' + (up + down) + 'px Round;left:' + ((i % ${perLine}) * ${pitch} + 4) * ${L / G} + 'px;top:' + (Math.floor(i / ${perLine}) * ${lineHeight} + 2) + 'px">' + (k === 60 ? '&lt;' : k === 38 ? '&amp;' : String.fromCodePoint(k)) + '</span>').join('') + '</div>';
       await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
-      return { haut, bas, espace: av(' '), av: ${JSON.stringify(liste)}.map((k) => av(String.fromCodePoint(k))) }; })()`);
-    const pagePx = { w: G, h: Math.ceil(liste.length / parLigne) * hautLigne };
-    const r = reduire(await photo(0, 0, L, pagePx.h), 0, 0, 0, 0, pagePx.w, pagePx.h, G);
-    const glyphes = liste.map((code, i) => {
-      const ox = (i % parLigne) * pas, oy = Math.floor(i / parLigne) * hautLigne;
-      let a = pas, b = hautLigne, c = -1, d = -1;
-      for (let y = 0; y < hautLigne; y++) for (let x = 0; x < pas; x++) if (ox + x < G && r.rgba[((oy + y) * G + ox + x) * 4 + 3] > 6) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); }
-      return { code, sx: ox + a, sy: oy + b, w: Math.max(0, c - a + 1), h: Math.max(0, d - b + 1), dx: a - 4, dy: b - 2, avance: +mesure.av[i].toFixed(3) };
+      return { up, down, space: av(' '), av: ${JSON.stringify(list)}.map((k) => av(String.fromCodePoint(k))) }; })()`);
+    const pagePx = { w: G, h: Math.ceil(list.length / perLine) * lineHeight };
+    const r = shrink(await photo(0, 0, L, pagePx.h), 0, 0, 0, 0, pagePx.w, pagePx.h, G);
+    const glyphs = list.map((code, i) => {
+      const ox = (i % perLine) * pitch, oy = Math.floor(i / perLine) * lineHeight;
+      let a = pitch, b = lineHeight, c = -1, d = -1;
+      for (let y = 0; y < lineHeight; y++) for (let x = 0; x < pitch; x++) if (ox + x < G && r.rgba[((oy + y) * G + ox + x) * 4 + 3] > 6) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); }
+      return { code, sx: ox + a, sy: oy + b, w: Math.max(0, c - a + 1), h: Math.max(0, d - b + 1), dx: a - 4, dy: b - 2, advance: +measure.av[i].toFixed(3) };
     });
-    const largeur = 512;
-    let x = 1, y = 1, rang = 0;
-    for (const g of [...glyphes].sort((p, q) => q.h - p.h)) {
-      if (x + g.w + 1 > largeur) { x = 1; y += rang + 1; rang = 0; }
-      g.x = x; g.y = y; x += g.w + 1; rang = Math.max(rang, g.h);
+    const width = 512;
+    let x = 1, y = 1, row = 0;
+    for (const g of [...glyphs].sort((p, q) => q.h - p.h)) {
+      if (x + g.w + 1 > width) { x = 1; y += row + 1; row = 0; }
+      g.x = x; g.y = y; x += g.w + 1; row = Math.max(row, g.h);
     }
-    const hauteur = Math.ceil((y + rang + 1) / 4) * 4, gris = new Uint8Array(largeur * hauteur);
-    for (const g of glyphes) for (let j = 0; j < g.h; j++) for (let i = 0; i < g.w; i++) gris[(g.y + j) * largeur + g.x + i] = r.rgba[((g.sy + j) * G + g.sx + i) * 4 + 3];
-    mkdirSync(join(sortie, 'lettres'), { recursive: true });
-    writeFileSync(join(sortie, 'lettres', `${corps}-${gras}.png`), encodePng(largeur, hauteur, gris, 1));
-    plan.lettres.push({ corps, gras, haut: +mesure.haut.toFixed(2), bas: +mesure.bas.toFixed(2), espace: +mesure.espace.toFixed(3), w: largeur, h: hauteur, glyphes: glyphes.map(({ code, x, y, w, h, dx, dy, avance }) => [code, x, y, w, h, dx, dy, avance]) });
-    console.log(`letters ${corps}/${gras}: ${glyphes.length}, ${largeur} x ${hauteur}`);
+    const height = Math.ceil((y + row + 1) / 4) * 4, grey = new Uint8Array(width * height);
+    for (const g of glyphs) for (let j = 0; j < g.h; j++) for (let i = 0; i < g.w; i++) grey[(g.y + j) * width + g.x + i] = r.rgba[((g.sy + j) * G + g.sx + i) * 4 + 3];
+    mkdirSync(join(art, 'letters'), { recursive: true });
+    writeFileSync(join(art, 'letters', `${size}-${weight}.png`), encodePng(width, height, grey, 1));
+    plan.letters.push({ size, weight, up: +measure.up.toFixed(2), down: +measure.down.toFixed(2), space: +measure.space.toFixed(3), w: width, h: height, glyphs: glyphs.map(({ code, x, y, w, h, dx, dy, advance }) => [code, x, y, w, h, dx, dy, advance]) });
+    console.log(`letters ${size}/${weight}: ${glyphs.length}, ${width} x ${height}`);
   }
 }
 
-plan.ecrans = Object.fromEntries(Object.keys(ECRANS).filter((k) => plan.ecrans[k]).map((k) => [k, plan.ecrans[k]]));
-writeFileSync(planFichier, JSON.stringify(plan));
+plan.screens = Object.fromEntries(Object.keys(SCREENS).filter((k) => plan.screens[k]).map((k) => [k, plan.screens[k]]));
+writeFileSync(planFile, JSON.stringify(plan));
 ws.close();
-nav.kill();
+browser.kill();
 site.close();
-await new Promise((ok) => nav.exitCode === null && nav.signalCode === null ? nav.on('exit', ok) : ok());
-rmSync(profil, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+await new Promise((ok) => browser.exitCode === null && browser.signalCode === null ? browser.on('exit', ok) : ok());
+rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });

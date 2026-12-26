@@ -55,8 +55,8 @@ bool packs_open(void)
 {
 	u32 size;
 	LWP_MutexInit(&lock, false);
-	void *f = read_file(DATA "lettres.bin", &size);
-	return f && fonts_open(f, fonts, F_COUNT) == F_COUNT && pack(S_COMMUN)->pic && pack(S_TITRE)->pic;
+	void *f = read_file(DATA "letters.bin", &size);
+	return f && fonts_open(f, fonts, F_COUNT) == F_COUNT && pack(S_COMMON)->pic && pack(S_TITLE)->pic;
 }
 
 static void *rest(void *arg)
@@ -84,22 +84,22 @@ void packs_stop(void)
 
 static const Picture *common(int piece, int state)
 {
-	const PieceDef *d = &PIECES_COMMUN[piece];
+	const PieceDef *d = &PIECES_COMMON[piece];
 	int i = d->img[state] < 0 ? d->img[0] : d->img[state];
-	return pack(S_COMMUN)->pic + i;
+	return pack(S_COMMON)->pic + i;
 }
 
 void common_draw(int piece, int state, float x, float y)
 {
 	const Picture *p = common(piece, state);
-	const RectF *b = &PIECES_COMMUN[piece].box;
+	const RectF *b = &PIECES_COMMON[piece].box;
 	draw_tex(&p->tex, x + UX(p->x) - b->x, y + p->y - b->y, UX(p->tex.w), p->tex.h, WM_WHITE);
 }
 
 void common_fit(int piece, float x, float y, float w, float h, u32 c)
 {
 	const Picture *p = common(piece, 0);
-	const RectF *b = &PIECES_COMMUN[piece].box;
+	const RectF *b = &PIECES_COMMON[piece].box;
 	float kx = w / b->w, ky = h / b->h;
 	draw_tex(&p->tex, x + (UX(p->x) - b->x) * kx, y + (p->y - b->y) * ky, UX(p->tex.w) * kx, p->tex.h * ky, c);
 }
@@ -107,7 +107,7 @@ void common_fit(int piece, float x, float y, float w, float h, u32 c)
 const Picture *common_picture(int piece, int state, RectF *r)
 {
 	const Picture *p = common(piece, state);
-	const RectF *b = &PIECES_COMMUN[piece].box;
+	const RectF *b = &PIECES_COMMON[piece].box;
 	*r = (RectF){ UX(p->x) - b->x, p->y - b->y, UX(p->tex.w), p->tex.h };
 	return p;
 }
@@ -115,7 +115,7 @@ const Picture *common_picture(int piece, int state, RectF *r)
 void common_stretch(int piece, int state, float x, float y, float w)
 {
 	const Picture *p = common(piece, state);
-	const RectF *b = &PIECES_COMMUN[piece].box;
+	const RectF *b = &PIECES_COMMON[piece].box;
 	float left = UX(p->x) - b->x, over = UX(p->tex.w) - b->w, cap = b->h / 2 + 4;
 	float px = x + left, py = y + p->y - b->y, pw = w + over, u = PX(cap) / p->tex.w;
 	if (pw < cap * 2) {

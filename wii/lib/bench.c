@@ -1,12 +1,12 @@
 /* Plays a game without a player, on the PC, inside an emulator with no network.
  *
- * Only when the SD card holds wiimagine/essai.txt and the game was not started by Wiimagine:
+ * Only when the SD card holds wiimagine/trial.txt and the game was not started by Wiimagine:
  *     bot 3            random hands, seed 3
  *     frames 3600      how long
  *     real             60 pictures a second, for what waits on the network; otherwise as fast as it goes
  *     shot 600 a       a picture after 600 frames, as a.px
  *     at 60 0 aim 400 200 | at 60 0 press A 5 | at 90 0 home | at 90 0 off      a script instead of the bot
- * Everything learnt goes to wiimagine/rapport.txt. After a crash the program is started again by the
+ * Everything learnt goes to wiimagine/report.txt. After a crash the program is started again by the
  * loader, finds the notes left in memory and writes the report from there. */
 #include <fat.h>
 #include <malloc.h>
@@ -104,14 +104,14 @@ static void *whole(const char *path, u32 *size)
 	return d;
 }
 
-/* Reads the script. The game kit uses essai.txt; the app has a second one for when a game sends it back. */
+/* Reads the script. The game kit uses trial.txt; the app has a second one for when a game sends it back. */
 bool bench_open(const char *name)
 {
 	char path[64];
 	snprintf(path, sizeof path, DIR "%s", name);
 	if (!script(path))
 		return false;
-	report = fopen(DIR "rapport.txt", "w");
+	report = fopen(DIR "report.txt", "w");
 	bench_on = true;
 	video_fast = !real;
 	began = gettime();
@@ -123,11 +123,11 @@ bool bench_open(const char *name)
  * a crash, a frozen loop or HOME brings a fresh copy back, which writes the report. */
 void bench_start(void)
 {
-	bool trial = HOME->magic == HOME_MAGIC && !strcmp(HOME->game, "essai");
+	bool trial = HOME->magic == HOME_MAGIC && !strcmp(HOME->game, "trial");
 	if ((home_present() && !trial) || !fatInitDefault())
 		return;
 	if (trial && HOME->end != END_NONE) {
-		report = fopen(DIR "rapport.txt", "w");
+		report = fopen(DIR "report.txt", "w");
 		if (report) {
 			fprintf(report, "end %s\nplayed_ms %u\n", HOME->end == END_HOME ? "home" : HOME->end == END_CRASH ? "crash" : "frozen", (unsigned)HOME->played_ms);
 			if (HOME->end != END_HOME) {
@@ -144,16 +144,16 @@ void bench_start(void)
 		quit();
 	}
 	if (trial) {
-		bench_open("essai.txt");
+		bench_open("trial.txt");
 		return;
 	}
 	u32 size;
-	void *self = access(DIR "essai.txt", F_OK) ? NULL : whole(DIR "essai.dol", &size);
+	void *self = access(DIR "trial.txt", F_OK) ? NULL : whole(DIR "trial.dol", &size);
 	if (!self)
 		return;
 	memset(HOME, 0, sizeof(Home));
 	HOME->scale = 100;
-	strcpy(HOME->game, "essai");
+	strcpy(HOME->game, "trial");
 	fatUnmount("sd");
 	home_launch(self, size, self, size); /* returns only if that file is not a program */
 	free(self);

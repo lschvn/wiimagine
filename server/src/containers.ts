@@ -10,7 +10,7 @@ import { readPx, type Picture } from './images.ts';
 
 export const DEVKIT = 'devkitpro/devkitppc@sha256:04bab308c032848c1ca5a09c02b4aaa4d505efd7996aab05b9a4eb15231b2868';
 const RECIPE = join(ROOT, 'docker');
-const PLAYER = 'wiimagine-essai:' + createHash('sha1').update(Buffer.concat(['essai.Dockerfile', 'essai.sh'].map((f) => readFileSync(join(RECIPE, f))))).digest('hex').slice(0, 10);
+const PLAYER = 'wiimagine-player:' + createHash('sha1').update(Buffer.concat(['player.Dockerfile', 'play.sh'].map((f) => readFileSync(join(RECIPE, f))))).digest('hex').slice(0, 10);
 const CPUS = process.env.WIIMAGINE_CPUS ?? '2';
 const me = process.getuid ? ['-u', `${process.getuid()}:${process.getgid!()}`] : [];
 
@@ -44,33 +44,33 @@ let ready: Promise<void> | null = null;
 /** Once: the images, and the library every game is linked with. */
 export function prepare(say: (what: string) => void = () => {}) {
   return (ready ??= (async () => {
-    if (!(await dockerReady())) throw new Error('Docker n’est pas lancé.');
+    if (!(await dockerReady())) throw new Error('Docker is not running.');
     const missing = async (i: string) => (await run('docker', ['image', 'inspect', i], { seconds: 20 })).code !== 0;
     if (await missing(DEVKIT)) {
-      say('Téléchargement des outils Wii (une seule fois)');
-      if ((await run('docker', ['pull', '-q', DEVKIT], { seconds: 3600 })).code) throw new Error('Les outils Wii ne se téléchargent pas.');
+      say('Downloading the Wii tools (only once)');
+      if ((await run('docker', ['pull', '-q', DEVKIT], { seconds: 3600 })).code) throw new Error('The Wii tools cannot be downloaded.');
     }
     if (await missing(PLAYER)) {
-      say('Préparation du testeur de jeux (une seule fois)');
-      const r = await run('docker', ['build', '-q', '-t', PLAYER, '-f', join(RECIPE, 'essai.Dockerfile'), RECIPE], { seconds: 3600 });
-      if (r.code) throw new Error('Le testeur ne se construit pas : ' + r.out.slice(-300));
+      say('Building the test player (only once)');
+      const r = await run('docker', ['build', '-q', '-t', PLAYER, '-f', join(RECIPE, 'player.Dockerfile'), RECIPE], { seconds: 3600 });
+      if (r.code) throw new Error('The test player cannot be built: ' + r.out.slice(-300));
     }
-    if (!existsSync(join(ROOT, 'wii/build/gen/lettres_jeu.bin'))) await run(process.execPath, [join(ROOT, 'tools/pack.mjs')], { seconds: 300 });
-    say('Assemblage de la bibliothèque de jeu');
+    if (!existsSync(join(ROOT, 'wii/build/gen/letters_game.bin'))) await run(process.execPath, [join(ROOT, 'tools/pack.mjs')], { seconds: 300 });
+    say('Building the game library');
     const r = await container(['-v', `${join(ROOT, 'wii')}:/wii`, '-w', '/wii', ...TMP(128)], DEVKIT, ['make', '-s', '-j2', 'lib'], 300);
-    if (r.code) throw new Error('La bibliothèque ne s’assemble pas : ' + r.out.slice(-400));
+    if (r.code) throw new Error('The game library cannot be built: ' + r.out.slice(-400));
   })().catch((e) => { ready = null; throw e; }));
 }
 
-/** jeu.c in `dir` becomes jeu.elf and jeu.dol. */
+/** game.c in `dir` becomes game.elf and game.dol. */
 export async function compile(dir: string) {
-  for (const f of ['jeu.dol', 'jeu.elf', 'jeu.sym']) rmSync(join(dir, f), { force: true });
+  for (const f of ['game.dol', 'game.elf', 'game.sym']) rmSync(join(dir, f), { force: true });
   const r = await container(['--memory', '1g', '-v', `${join(ROOT, 'wii')}:/wii:ro`, '-v', `${dir}:/work`, '-w', '/wii', ...TMP(256)], DEVKIT,
-    ['make', '-s', 'jeu', 'SRC=/work/jeu.c', 'OUT=/work/jeu'], 180);
-  const stray = existsSync(join(dir, 'jeu.sym')) ? outside(readFileSync(join(dir, 'jeu.sym'), 'utf8')) : [];
+    ['make', '-s', 'game', 'SRC=/work/game.c', 'OUT=/work/game'], 180);
+  const stray = existsSync(join(dir, 'game.sym')) ? outside(readFileSync(join(dir, 'game.sym'), 'utf8')) : [];
   if (stray.length) return { ok: false, log: `Games only use wiimagine.h, and sprintf, string and math functions. These are not allowed: ${stray.join(', ')}` };
   const log = r.out.replaceAll('/work/', '').split('\n').filter((l) => !/^make: \*\*\*|compilation terminated/.test(l)).join('\n').trim();
-  return { ok: r.code === 0 && existsSync(join(dir, 'jeu.dol')), log: log.slice(0, 6000) };
+  return { ok: r.code === 0 && existsSync(join(dir, 'game.dol')), log: log.slice(0, 6000) };
 }
 
 /** Another program of the same image, for reading discs. */
@@ -78,22 +78,22 @@ export const player = (args: string[], command: string[], seconds: number) =>
   container([...args, '-e', 'HOME=/tmp', '--memory', '1g', '--entrypoint', command[0], ...TMP(256)], PLAYER, command.slice(1), seconds);
 
 export type Trial = { end: 'ok' | 'crash' | 'frozen' | 'home' | 'none'; where: string; moments: string[]; seconds: number; leak: number; pictures: Picture[]; exception: number };
-/** Lets random hands play jeu.dol. */
+/** Lets random hands play game.dol. */
 export async function play(dir: string, { frames = 3600, seed = 3 } = {}): Promise<Trial> {
-  const box = join(dir, 'essai');
+  const box = join(dir, 'trial');
   rmSync(box, { recursive: true, force: true });
   const sd = join(box, 'sd', 'wiimagine');
   mkdirSync(sd, { recursive: true });
-  copyFileSync(join(dir, 'jeu.dol'), join(box, 'jeu.dol'));
-  copyFileSync(join(dir, 'jeu.dol'), join(sd, 'essai.dol'));
+  copyFileSync(join(dir, 'game.dol'), join(box, 'game.dol'));
+  copyFileSync(join(dir, 'game.dol'), join(sd, 'trial.dol'));
   const shots = [0.03, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9].map((k) => Math.max(20, Math.round(frames * k)));
-  writeFileSync(join(sd, 'essai.txt'), `bot ${seed}\nframes ${frames}\n` + shots.map((f, i) => `shot ${f} ${i}\n`).join(''));
+  writeFileSync(join(sd, 'trial.txt'), `bot ${seed}\nframes ${frames}\n` + shots.map((f, i) => `shot ${f} ${i}\n`).join(''));
   chmodSync(box, 0o777);
-  await container(['--memory', '2g', '--shm-size', '512m', '-e', 'ESSAI_SECONDES=100', '-v', `${box}:/essai`, ...TMP(700)], PLAYER, [], 130);
-  const back = join(box, 'sortie', 'wiimagine'), t: Trial = { end: 'none', where: '', moments: [], seconds: 0, leak: 0, pictures: [], exception: 0 };
-  if (!existsSync(join(back, 'rapport.txt'))) return t;
+  await container(['--memory', '2g', '--shm-size', '512m', '-e', 'PLAY_SECONDS=100', '-v', `${box}:/play`, ...TMP(700)], PLAYER, [], 130);
+  const back = join(box, 'out', 'wiimagine'), t: Trial = { end: 'none', where: '', moments: [], seconds: 0, leak: 0, pictures: [], exception: 0 };
+  if (!existsSync(join(back, 'report.txt'))) return t;
   const trace: string[] = [];
-  for (const l of readFileSync(join(back, 'rapport.txt'), 'utf8').split('\n')) {
+  for (const l of readFileSync(join(back, 'report.txt'), 'utf8').split('\n')) {
     const [k, ...v] = l.split(' ');
     if (k === 'end') t.end = v[0] as Trial['end'];
     else if (k === 'played_ms') t.seconds = +v[0] / 1000;
@@ -103,7 +103,7 @@ export async function play(dir: string, { frames = 3600, seed = 3 } = {}): Promi
     else if (k === 'pc' || k === 'lr' || k === 'trace') trace.push(...v);
   }
   if (t.end === 'ok') t.seconds = frames / 60;
-  if (trace.length && (t.end === 'crash' || t.end === 'frozen')) t.where = await places(join(dir, 'jeu.elf'), trace);
+  if (trace.length && (t.end === 'crash' || t.end === 'frozen')) t.where = await places(join(dir, 'game.elf'), trace);
   for (const f of readdirSync(back).filter((f) => f.endsWith('.px')).sort()) {
     const p = readPx(readFileSync(join(back, f)));
     if (p) t.pictures.push(p);
@@ -115,6 +115,6 @@ export async function play(dir: string, { frames = 3600, seed = 3 } = {}): Promi
 export async function places(elf: string, addresses: string[]) {
   const list = [...new Set(addresses)].filter((a) => /^[0-9a-f]{8}$/.test(a) && a !== '00000000').slice(0, 18);
   if (!list.length || !existsSync(elf)) return '';
-  const r = await container(['-v', `${elf}:/jeu.elf:ro`], DEVKIT, ['/opt/devkitpro/devkitPPC/bin/powerpc-eabi-addr2line', '-f', '-p', '-s', '-e', '/jeu.elf', ...list], 60);
+  const r = await container(['-v', `${elf}:/game.elf:ro`], DEVKIT, ['/opt/devkitpro/devkitPPC/bin/powerpc-eabi-addr2line', '-f', '-p', '-s', '-e', '/game.elf', ...list], 60);
   return r.code ? '' : r.out.split('\n').filter((l) => l && !l.startsWith('??')).slice(0, 10).join('\n');
 }

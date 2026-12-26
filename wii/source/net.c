@@ -160,7 +160,7 @@ static int http(const char *ip, int port, const char *method, const char *path, 
 static bool signed_by_pc(const char *t, const char *ip, int port)
 {
 	char text[80], proof[65], name[4], got[80];
-	snprintf(text, sizeof text, "ici:%s:%s:%d", settings.pc_id, ip, port);
+	snprintf(text, sizeof text, "here:%s:%s:%d", settings.pc_id, ip, port);
 	hmac_hex(settings.token, text, proof);
 	for (int i = 0; i < 8 && settings.token[0]; i++) {
 		snprintf(name, sizeof name, "p%d", i);
@@ -245,11 +245,11 @@ static void pair_step(void)
 		}
 		snprintf(text, sizeof text, "wii:%s:%s", settings.wii_id, pcs[i].nonce);
 		hmac_hex(pair_code, text, proof);
-		snprintf(body, sizeof body, "wii=%s\nnonce=%s\npreuve=%s\n", settings.wii_id, pcs[i].nonce, proof);
-		int st = http(pcs[i].ip, pcs[i].port, "POST", "/wii/relier", body, &answer, &size);
+		snprintf(body, sizeof body, "wii=%s\nnonce=%s\nproof=%s\n", settings.wii_id, pcs[i].nonce, proof);
+		int st = http(pcs[i].ip, pcs[i].port, "POST", "/wii/pair", body, &answer, &size);
 		if (st == 200) {
 			char token[40];
-			if (field(answer, "cle", token, sizeof token) && strlen(token) == 32 && field(answer, "preuve", got, sizeof got)) {
+			if (field(answer, "key", token, sizeof token) && strlen(token) == 32 && field(answer, "proof", got, sizeof got)) {
 				snprintf(text, sizeof text, "pc:%s:%s", pcs[i].nonce, token);
 				hmac_hex(pair_code, text, proof);
 				if (!strcmp(got, proof)) {
@@ -330,37 +330,37 @@ static bool sync_one(const char *id)
 {
 	char path[128], url[80], *card, *d;
 	u32 size, n;
-	snprintf(url, sizeof url, "/wii/jeux/%s/fiche", id);
+	snprintf(url, sizeof url, "/wii/games/%s/card", id);
 	if (!fetch(url, &card, &n)) {
 		free(card);
 		return false;
 	}
-	snprintf(path, sizeof path, ROOT "/jeux/%s", id);
+	snprintf(path, sizeof path, ROOT "/games/%s", id);
 	mkdir(path, 0777);
-	bool ok = true, disc = field_int(card, "disque", 0);
+	bool ok = true, disc = field_int(card, "disc", 0);
 	for (char *p = card; ok && (p = strstr(p, "version=")); p++) {
 		int v;
 		unsigned want, crc;
 		if ((p != card && p[-1] != '\n') || sscanf(p, "version=%d|%u|%x|", &v, &want, &crc) != 3)
 			continue;
-		snprintf(path, sizeof path, ROOT "/jeux/%s/v%d.%s", id, v, disc ? "pak" : "dol");
+		snprintf(path, sizeof path, ROOT "/games/%s/v%d.%s", id, v, disc ? "pak" : "dol");
 		if (same_file(path, want, crc))
 			continue;
-		snprintf(url, sizeof url, "/wii/jeux/%s/v%d", id, v);
+		snprintf(url, sizeof url, "/wii/games/%s/v%d", id, v);
 		ok = fetch(url, &d, &size) && size == want && crc32_of(0, d, size) == crc && (!disc || unpack((u8 *)d, size, id)) && write_file(path, d, size);
 		free(d);
 	}
 	if (ok) {
-		snprintf(url, sizeof url, "/wii/jeux/%s/jaquette", id);
+		snprintf(url, sizeof url, "/wii/games/%s/cover", id);
 		if (fetch(url, &d, &size)) {
-			snprintf(path, sizeof path, ROOT "/jeux/%s/jaquette.px", id);
+			snprintf(path, sizeof path, ROOT "/games/%s/cover.px", id);
 			ok = write_file(path, d, size);
 		}
 		free(d);
 	}
 	/* The card last: a game with a card is complete. */
 	if (ok) {
-		snprintf(path, sizeof path, ROOT "/jeux/%s/fiche.txt", id);
+		snprintf(path, sizeof path, ROOT "/games/%s/card.txt", id);
 		ok = write_file(path, card, n);
 	}
 	free(card);
@@ -372,7 +372,7 @@ static bool sync_games(void)
 	char *list, id[28], path[96];
 	u32 size;
 	bool all = true;
-	if (!fetch("/wii/jeux", &list, &size)) {
+	if (!fetch("/wii/games", &list, &size)) {
 		free(list);
 		return false;
 	}
@@ -380,7 +380,7 @@ static bool sync_games(void)
 		int rev, have = -1;
 		if (sscanf(p, "%27[^|\n]|%d", id, &rev) != 2 || !tidy_id(id))
 			continue;
-		snprintf(path, sizeof path, ROOT "/jeux/%s/fiche.txt", id);
+		snprintf(path, sizeof path, ROOT "/games/%s/card.txt", id);
 		char *t = read_file(path, NULL);
 		if (t)
 			have = field_int(t, "revision", -1);
@@ -462,10 +462,10 @@ static void *work(void *arg)
 		}
 		if (settings.token[0] && settings.pc_ip[0] && ticks_to_millisecs(gettime() - last_state) > (fast ? 900 : 4000)) {
 			last_state = gettime();
-			int st = http(settings.pc_ip, settings.pc_port, "GET", "/wii/etat", NULL, &d, &size);
+			int st = http(settings.pc_ip, settings.pc_port, "GET", "/wii/state", NULL, &d, &size);
 			heard(st);
 			if (st == 200) {
-				int rev = field_int(d, "jeux", -1);
+				int rev = field_int(d, "games", -1);
 				answer(ASK_STATE, st, d, size);
 				if (rev != games_seen && sync_games())
 					games_seen = rev;

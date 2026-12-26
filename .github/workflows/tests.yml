@@ -1,0 +1,20 @@
+name: Tests
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  all:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm test
+      - name: Build the app
+        run: scripts/sd-card.sh
+      - name: Make a game with a clumsy writer
+        run: npm run test:workshop
+      - name: Play the sample game
+        run: scripts/try.sh games/turbo-otter/game.c 1200 | tee report.txt && grep -q "end ok" report.txt

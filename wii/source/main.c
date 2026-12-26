@@ -81,7 +81,7 @@ int main(int argc, char **argv)
 	store_open();
 	video_scale(settings.scale);
 	pad_rumble_on = settings.rumble;
-	if (!bench_open(back ? "retour.txt" : "app.txt"))
+	if (!bench_open(back ? "back.txt" : "app.txt"))
 		srand((unsigned)gettime());
 	if (back) {
 		chosen = game_find(HOME->game);
@@ -99,7 +99,7 @@ int main(int argc, char **argv)
 	while (1) {
 		pad_update();
 		if (pad_home() && !ui_modal())
-			ask("Quitter Wiimagine ?", "Un jeu en création continue sur le PC. Il arrivera à ton retour.", "Rester", "Quitter", leave);
+			ask("Quit Wiimagine?", "If a game is growing, the PC keeps working on it. You will find it when you come back.", "Stay", "Quit", leave);
 		if (pad_power)
 			leave(true);
 		app_tick();

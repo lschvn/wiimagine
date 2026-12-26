@@ -94,9 +94,9 @@ void text_def(const TextDef *t, u32 color, const char *format, ...)
 static int pieces_of(int s) { return SCREEN_PIECES[s].n; }
 static bool can(int s, int i)
 {
-	if (s == S_QR && i == P_QR_CADRE)
+	if (s == S_QR && i == P_QR_FRAME)
 		return false;
-	return s == S_BOITE ? i != P_BOITE_CADRE && !(i == P_BOITE_NON && !q_no[0]) : !hidden[i] && !off[i];
+	return s == S_DIALOG ? i != P_DIALOG_FRAME && !(i == P_DIALOG_NO && !q_no[0]) : !hidden[i] && !off[i];
 }
 
 static int under(int s, float x, float y)
@@ -167,7 +167,7 @@ void ask(const char *title, const char *text, const char *no, const char *yes, v
 	q_done = done;
 	q_open = true;
 	q_in = 0;
-	pack(S_BOITE);
+	pack(S_DIALOG);
 	for (int i = 0; i < 4; i++)
 		focus[i] = -1;
 }
@@ -196,7 +196,7 @@ void ui_update(void)
 		return;
 	if (change)
 		change = change > 14 ? 0 : change + 1;
-	int s = q_open ? S_BOITE : screen->screen;
+	int s = q_open ? S_DIALOG : screen->screen;
 	for (int k = 0; k < 4; k++) {
 		wm_pad_t *p = wm_pad(k);
 		int was = focus[k];
@@ -227,7 +227,7 @@ void ui_update(void)
 			wm_sound(WM_SINE, 720, 980, 90, .3f);
 			thump(k);
 			if (q_open)
-				answer(f == P_BOITE_OUI);
+				answer(f == P_DIALOG_YES);
 			else {
 				pressed[f] = 8;
 				screen->click(f, k);
@@ -257,23 +257,23 @@ static void draw_pieces(int s, float dy)
 		return;
 	for (int i = 0; i < pieces_of(s); i++) {
 		const PieceDef *d = &SCREEN_PIECES[s].p[i];
-		if (s == S_BOITE ? (i == P_BOITE_NON && !q_no[0]) : hidden[i])
+		if (s == S_DIALOG ? (i == P_DIALOG_NO && !q_no[0]) : hidden[i])
 			continue;
 		bool f = false;
 		for (int j = 0; j < 4; j++)
-			f |= focus[j] == i && (s == S_BOITE) == q_open;
-		int st = s != S_BOITE && off[i] ? ST_OFF : s != S_BOITE && on[i] ? (f ? ST_ON_FOCUS : ST_ON) : f ? ST_FOCUS : ST_REST;
+			f |= focus[j] == i && (s == S_DIALOG) == q_open;
+		int st = s != S_DIALOG && off[i] ? ST_OFF : s != S_DIALOG && on[i] ? (f ? ST_ON_FOCUS : ST_ON) : f ? ST_FOCUS : ST_REST;
 		if (d->img[st] < 0)
 			st = ST_REST;
 		const Picture *p = k->pic + d->img[st];
-		draw_tex(&p->tex, UX(p->x), p->y + dy + (s != S_BOITE && pressed[i] ? 2 : 0), UX(p->tex.w), p->tex.h, WM_WHITE);
+		draw_tex(&p->tex, UX(p->x), p->y + dy + (s != S_DIALOG && pressed[i] ? 2 : 0), UX(p->tex.w), p->tex.h, WM_WHITE);
 	}
 }
 
 void ui_draw(void)
 {
 	int s = screen->screen;
-	const Pack *k = pack(s == S_QR ? S_IDEE : s);
+	const Pack *k = pack(s == S_QR ? S_IDEA : s);
 	if (k->pic)
 		draw_tex(&k->pic[0].tex, 0, 0, WM_W, WM_H, WM_WHITE);
 	if (s == S_QR)
@@ -284,13 +284,13 @@ void ui_draw(void)
 	if (q_open) {
 		wm_rect(0, 0, WM_W, WM_H, WM_RGBA(6, 50, 90, (int)(130 * q_in)));
 		float dy = (1 - q_in) * (1 - q_in) * 40;
-		draw_pieces(S_BOITE, dy);
+		draw_pieces(S_DIALOG, dy);
 		if (q_in > .7f) {
-			TEXT(BOITE, TITRE, "%s", q_title);
-			TEXT(BOITE, DIT, "%s", q_text);
-			TEXT(BOITE, OUI, "%s", q_yes);
+			TEXT(DIALOG, TITLE, "%s", q_title);
+			TEXT(DIALOG, SAY, "%s", q_text);
+			TEXT(DIALOG, YES, "%s", q_yes);
 			if (q_no[0])
-				TEXT(BOITE, NON, "%s", q_no);
+				TEXT(DIALOG, NO, "%s", q_no);
 		}
 	}
 	float dark = next ? change / 6.0f : change ? 1 - (change - 6) / 9.0f : 0;
@@ -312,7 +312,7 @@ void ui_cursor(void)
 		/* The drop leans with the wrist. */
 		lean[i] = wm_lerp(lean[i], wm_clamp(p->roll, -60, 60) * .6f, .25f);
 		wm_push(px[i], py[i], lean[i], p->held & WM_A ? .9f : 1);
-		common_fit(P_COMMUN_GOUTTE1 + i, -3, -3, 52, 52, WM_RGBA(255, 255, 255, seen[i] * 255 / 30));
+		common_fit(P_COMMON_DROP1 + i, -3, -3, 52, 52, WM_RGBA(255, 255, 255, seen[i] * 255 / 30));
 		wm_pop();
 	}
 }
@@ -322,12 +322,12 @@ void ui_cursor(void)
 void slider(const RectF *z, float v, bool focused)
 {
 	float y = z->y + 10, travel = z->w - 34, at = z->x + 17 + travel * v;
-	common_stretch(P_COMMUN_RAIL_VIDE, 0, z->x, y, z->w);
+	common_stretch(P_COMMON_RAIL_EMPTY, 0, z->x, y, z->w);
 	if (at - z->x > 16)
-		common_stretch(P_COMMUN_RAIL_PLEIN, 0, z->x, y, at - z->x);
+		common_stretch(P_COMMON_RAIL_FULL, 0, z->x, y, at - z->x);
 	for (int i = 0; i < 5; i++)
-		common_draw(P_COMMUN_CRAN, 0, z->x + 17 + travel * i / 4 - 4.5f, y + 2.5f);
-	common_draw(P_COMMUN_BILLE, focused ? ST_FOCUS : ST_REST, at - 17, z->y);
+		common_draw(P_COMMON_NOTCH, 0, z->x + 17 + travel * i / 4 - 4.5f, y + 2.5f);
+	common_draw(P_COMMON_KNOB, focused ? ST_FOCUS : ST_REST, at - 17, z->y);
 }
 
 bool slider_hit(const RectF *z, int *step)
@@ -347,7 +347,7 @@ bool slider_hit(const RectF *z, int *step)
 
 void toggle(const RectF *z, bool yes, bool focused)
 {
-	common_draw(yes ? P_COMMUN_BASCULE_OUI : P_COMMUN_BASCULE_NON, focused ? ST_FOCUS : ST_REST, z->x, z->y);
+	common_draw(yes ? P_COMMON_TOGGLE_YES : P_COMMON_TOGGLE_NO, focused ? ST_FOCUS : ST_REST, z->x, z->y);
 }
 
 /* ------------------------------------------------------------- seeds */
@@ -357,10 +357,10 @@ static Seed blown[60];
 
 static void seed(int kind, float x, float y, float h, float angle, float alpha)
 {
-	const RectF *b = &PIECES_COMMUN[P_COMMUN_GRAINE0 + kind].box;
+	const RectF *b = &PIECES_COMMON[P_COMMON_SEED0 + kind].box;
 	float k = h / b->h;
 	wm_push(x, y, angle, 1);
-	common_fit(P_COMMUN_GRAINE0 + kind, -b->w * k / 2, -h / 2, b->w * k, h, WM_RGBA(255, 255, 255, (int)(wm_clamp(alpha, 0, 1) * 255)));
+	common_fit(P_COMMON_SEED0 + kind, -b->w * k / 2, -h / 2, b->w * k, h, WM_RGBA(255, 255, 255, (int)(wm_clamp(alpha, 0, 1) * 255)));
 	wm_pop();
 }
 

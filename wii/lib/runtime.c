@@ -1,7 +1,7 @@
 /* The loop around a game: time, pads, HOME, text and the reminder that HOME goes back to Wiimagine. */
 #include "core.h"
 
-extern u8 lettres_jeu_bin[];
+extern u8 letters_game_bin[];
 static Font fonts[2];
 static u64 ticks;             /* updates done, 60 a second */
 static bool again;
@@ -58,7 +58,7 @@ static void reminder(float age)
 	float in = wm_clamp(age * 3, 0, 1) * wm_clamp((6 - age) * 3, 0, 1);
 	if (in <= 0)
 		return;
-	const char *s = home_present() ? "HOME : revenir à Wiimagine" : "HOME : quitter";
+	const char *s = home_present() ? "HOME: back to Wiimagine" : "HOME: quit";
 	float w = wm_text_width(18, s) + 76, x = (WM_W - w) / 2, y = 402 + (1 - in) * 90;
 	wm_round(x, y, w, 48, 24, WM_RGBA(255, 255, 255, 90));
 	wm_round(x + 2, y + 2, w - 4, 44, 22, WM_RGBA(11, 55, 98, 240));
@@ -79,7 +79,7 @@ int main(void)
 	home_guard();
 	audio_init();
 	pad_init();
-	fonts_open(lettres_jeu_bin, fonts, 2);
+	fonts_open(letters_game_bin, fonts, 2);
 	if (back) {
 		video_scale(HOME->scale);
 		pad_rumble_on = HOME->rumble;

@@ -4,58 +4,58 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 let shelf = '', shown = -1, touched = false;
 
 async function refresh() {
-  const e = await fetch('/pc/etat').then((r) => r.json()).catch(() => null);
-  if (!e) { $('etat').textContent = 'Le programme Wiimagine est arrêté.'; $('etat').className = 'non'; return; }
-  const wrong = !e.docker ? 'Docker n’est pas lancé : ouvre Docker, Wiimagine continuera tout seul.' : e.agent;
-  $('etat').className = wrong ? 'non' : '';
-  $('etat').textContent = wrong || (e.pret ? 'Prêt. Laisse cet ordinateur allumé pendant qu’un jeu se crée.' : e.quoi ? e.quoi + '...' : 'Préparation...');
-  $('relie').textContent = e.attend ? 'Ta Wii attend : tape ici les quatre chiffres affichés sur la télé.' : e.wiis.length
-    ? 'Ta Wii est reliée. Pour en relier une autre, ouvre Wiimagine dessus et tape son code ici.' : 'Ouvre Wiimagine sur la Wii et tape ici les quatre chiffres affichés sur la télé.';
+  const e = await fetch('/pc/state').then((r) => r.json()).catch(() => null);
+  if (!e) { $('state').textContent = 'The Wiimagine program is stopped.'; $('state').className = 'bad'; return; }
+  const wrong = !e.docker ? 'Docker is not running: open Docker, Wiimagine will carry on by itself.' : e.agent;
+  $('state').className = wrong ? 'bad' : '';
+  $('state').textContent = wrong || (e.ready ? 'Ready. Leave this computer on while a game is being made.' : e.doing ? e.doing + '...' : 'Getting ready...');
+  $('paired').textContent = e.waiting ? 'Your Wii is waiting: type here the four digits shown on the TV.' : e.wiis.length
+    ? 'Your Wii is linked. To link another one, open Wiimagine on it and type its code here.' : 'Open Wiimagine on the Wii and type here the four digits shown on the TV.';
 
-  const j = e.travail;
-  $('atelier').hidden = !j;
+  const j = e.job;
+  $('workshop').hidden = !j;
   if (j) {
-    $('nom').textContent = j.nom || 'Un nouveau jeu';
-    $('dit').textContent = j.etat === 'pret' ? 'Il est prêt, sur ta Wii.' : j.etat === 'echec' ? j.raison : `Étape ${j.etape} sur 5. ${j.dit}`;
-    $('dit').className = j.etat === 'echec' ? 'non' : '';
+    $('name').textContent = j.name || 'A new game';
+    $('say').textContent = j.state === 'ready' ? 'It is ready, on your Wii.' : j.state === 'failed' ? j.why : `Step ${j.step} of 5. ${j.say}`;
+    $('say').className = j.state === 'failed' ? 'bad' : '';
     $('log').textContent = j.log.join('\n');
-    if (j.apercu !== shown) {
-      shown = j.apercu;
-      $('apercu').hidden = !shown;
-      if (shown) { $('apercu').onerror = () => { $('apercu').hidden = true; }; $('apercu').src = '/pc/apercu?' + shown; }
+    if (j.preview !== shown) {
+      shown = j.preview;
+      $('preview').hidden = !shown;
+      if (shown) { $('preview').onerror = () => { $('preview').hidden = true; }; $('preview').src = '/pc/preview?' + shown; }
     }
   }
 
-  const now = JSON.stringify(e.jeux);
+  const now = JSON.stringify(e.games);
   if (now !== shelf) {
     shelf = now;
-    $('aucun').hidden = e.jeux.length > 0;
-    $('jeux').replaceChildren(...e.jeux.map((g) => {
+    $('none').hidden = e.games.length > 0;
+    $('games').replaceChildren(...e.games.map((g) => {
       const v = g.versions.at(-1);
-      return el('li', {}, g.disque ? el('div', { className: 'rien' }) : el('img', { src: `/pc/jeux/${g.id}/v${v.n}.png`, alt: '', loading: 'lazy' }), el('b', { textContent: g.nom }),
-        el('span', { className: 'petit' }, `Version ${v.n}${g.disque ? '' : ', '}`, ...(g.disque ? [] : [el('a', { href: `/pc/jeux/${g.id}/v${v.n}.c`, textContent: 'son programme' })])));
+      return el('li', {}, g.disc ? el('div', { className: 'empty' }) : el('img', { src: `/pc/games/${g.id}/v${v.n}.png`, alt: '', loading: 'lazy' }), el('b', { textContent: g.name }),
+        el('span', { className: 'small' }, `Version ${v.n}${g.disc ? '' : ', '}`, ...(g.disc ? [] : [el('a', { href: `/pc/games/${g.id}/v${v.n}.c`, textContent: 'its program' })])));
     }));
-    $('chez').textContent = `Ils sont rangés dans ${e.chez}.`;
+    $('home').textContent = `They are kept in ${e.home}.`;
   }
-  if (!touched) $('dossier').value = e.dossier;
-  if (!touched && e.dossier) $('disques').textContent = e.disques === 1 ? '1 jeu trouvé' : `${e.disques} jeux trouvés`;
+  if (!touched) $('folder').value = e.folder;
+  if (!touched && e.folder) $('discs').textContent = e.discs === 1 ? '1 game found' : `${e.discs} games found`;
 }
 
-$('relier').addEventListener('submit', async (ev) => {
+$('pair').addEventListener('submit', async (ev) => {
   ev.preventDefault();
-  const { resultat } = await post('code', $('code').value);
-  $('reponse').className = resultat === 'relie' ? '' : 'non';
-  $('reponse').textContent = { relie: 'C’est relié.', faux: 'Ce n’est pas le bon code.', attends: 'Trop d’essais : attends trente secondes.', personne: 'Aucune Wii n’attend de code. Ouvre Wiimagine sur la Wii.' }[resultat];
+  const { result } = await post('code', $('code').value);
+  $('answer').className = result === 'paired' ? '' : 'bad';
+  $('answer').textContent = { paired: 'It’s linked.', wrong: 'That is not the right code.', wait: 'Too many tries: wait thirty seconds.', nobody: 'No Wii is waiting for a code. Open Wiimagine on the Wii.' }[result];
   $('code').value = '';
   refresh();
 });
-$('dossier').addEventListener('input', () => { touched = true; });
-$('ranger').addEventListener('submit', async (ev) => {
+$('folder').addEventListener('input', () => { touched = true; });
+$('keep').addEventListener('submit', async (ev) => {
   ev.preventDefault();
-  const r = await post('dossier', $('dossier').value);
-  $('disques').className = r.erreur ? 'non' : '';
-  $('disques').textContent = r.erreur ?? '';
-  if (!r.erreur) { touched = false; refresh(); }
+  const r = await post('folder', $('folder').value);
+  $('discs').className = r.error ? 'bad' : '';
+  $('discs').textContent = r.error ?? '';
+  if (!r.error) { touched = false; refresh(); }
 });
 refresh();
 setInterval(refresh, 1500);

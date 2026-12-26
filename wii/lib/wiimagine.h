@@ -28,7 +28,7 @@ void game_draw(void);
 float wm_time(void);
 /** Calls game_init() again after this update. Your variables are yours to reset. */
 void wm_restart(void);
-/** Names what is happening ("Deuxième tour"). Shown to the player if the game stops, so write it in
+/** Names what is happening ("Second lap"). Shown to the player if the game stops, so write it in
  *  the player's language, short. Call it at the big moments only. */
 void wm_event(const char *what);
 /** A number kept from one session to the next, for a best score or time. `slot` is 0 to 15. 0 at first. */
@@ -111,7 +111,7 @@ wm_sprite *wm_sprite_make(const char *const *rows, const wm_color *palette);
 /** Draws it centred on x, y. `size` is the size of one dot. flip mirrors it left to right. */
 void wm_sprite_draw(const wm_sprite *s, float x, float y, float size, float angle, bool flip);
 
-/* Text, in UTF-8 with French accents. (x, y) is the top of the line: its left, its middle or its right. */
+/* Text, in UTF-8, accents included. (x, y) is the top of the line: its left, its middle or its right. */
 enum { WM_LEFT_ALIGN, WM_CENTER, WM_RIGHT_ALIGN };
 void wm_text(float x, float y, float size, int align, wm_color c, const char *format, ...) __attribute__((format(printf, 6, 7)));
 /** The same with an outline, for titles and for text over a busy picture. */
