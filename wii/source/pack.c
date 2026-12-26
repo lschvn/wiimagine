@@ -6,6 +6,8 @@
 Font fonts[F_COUNT];
 static Pack packs[S_COUNT];
 static mutex_t lock;
+static lwp_t loader = LWP_THREAD_NULL;
+static volatile bool enough;
 
 static bool load(int s)
 {
@@ -59,7 +61,7 @@ bool packs_open(void)
 
 static void *rest(void *arg)
 {
-	for (int i = 0; i < S_COUNT; i++) {
+	for (int i = 0; i < S_COUNT && !enough; i++) {
 		pack(i);
 		usleep(2000);
 	}
@@ -68,8 +70,16 @@ static void *rest(void *arg)
 
 void packs_preload(void)
 {
-	lwp_t t;
-	LWP_CreateThread(&t, rest, NULL, NULL, 16 * 1024, 30);
+	LWP_CreateThread(&loader, rest, NULL, NULL, 16 * 1024, 30);
+}
+
+/* The console does not turn off in the middle of a read. */
+void packs_stop(void)
+{
+	enough = true;
+	if (loader != LWP_THREAD_NULL)
+		LWP_JoinThread(loader, NULL);
+	loader = LWP_THREAD_NULL;
 }
 
 static const Picture *common(int piece, int state)

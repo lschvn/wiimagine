@@ -14,6 +14,7 @@ typedef struct { Picture *pic; int count; } Pack;
 extern Font fonts[F_COUNT];
 bool packs_open(void);          /* letters and shared pictures; false: the files are not there */
 const Pack *pack(int screen);
+void packs_stop(void);
 void packs_preload(void);       /* the others, in the background */
 /* Shared pictures (screen "commun"), by piece and state. */
 void common_draw(int piece, int state, float x, float y);                    /* at its size; x, y = its box */
@@ -114,6 +115,10 @@ void typing_draw(const char *placeholder);
 bool keyboard_plugged(void);
 void keyboard_poll(void);        /* outside of the writing screen: only notices the plug */
 void keyboard_start(void);
+void keyboard_stop(void);
+
+/* ---- main.c */
+void shut_down(void);           /* sound, network, keyboard, Wiimotes: before leaving for good */
 
 /* ---- screens.c */
 extern const Screen TITLE, HOME_SCREEN, CRASHED;

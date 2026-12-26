@@ -9,6 +9,23 @@ char app_path[96] = "sd:/apps/wiimagine/boot.dol";
 
 float wm_time(void) { return now / 60.0f; }
 
+void shut_down(void)
+{
+	audio_stop();
+	packs_stop();
+	net_stop();
+	keyboard_stop();
+	/* Turning the console off closes the Wiimotes itself, and waits forever if they already are. */
+	if (!pad_power)
+		pad_stop();
+}
+
+void bench_closing(void)
+{
+	pad_power = 1;
+	shut_down();
+}
+
 static void leave(bool yes)
 {
 	if (!yes)
@@ -19,9 +36,7 @@ static void leave(bool yes)
 		video_fade(i / 13.0f);
 		video_end();
 	}
-	audio_stop();
-	net_stop();
-	pad_stop();
+	shut_down();
 	fatUnmount("sd");
 	if (pad_power)
 		SYS_ResetSystem(SYS_POWEROFF, 0, 0);

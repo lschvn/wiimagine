@@ -23,10 +23,14 @@ static u32 heap_before;
 
 #define DIR "sd:/wiimagine/"
 
+/* The app stops its own threads here. */
+__attribute__((weak)) void bench_closing(void) { audio_stop(); }
+
 static void quit(void)
 {
 	if (report)
 		fclose(report);
+	bench_closing();
 	fatUnmount("sd");
 	SYS_ResetSystem(SYS_POWEROFF, 0, 0);
 	while (1)
@@ -166,10 +170,12 @@ static unsigned rnd(void)
 void bench_pads(wm_pad_t *pads)
 {
 	static float tx[4], ty[4];
+	static bool aims[4];
+	static unsigned before[4]; /* pad_update() forgets the buttons of a Wiimote that is not there */
 	bench_home = false;
 	for (int i = 0; i < 4; i++) {
 		wm_pad_t *p = pads + i;
-		unsigned was = p->held;
+		unsigned was = before[i];
 		p->held = 0;
 		p->shake = false;
 		if (bot) {
@@ -200,7 +206,7 @@ void bench_pads(wm_pad_t *pads)
 					continue;
 				p->on = true;
 				if (step[s].aim && step[s].at == frame) {
-					p->aim = true;
+					aims[i] = true;
 					p->x = step[s].x;
 					p->y = step[s].y;
 				}
@@ -209,7 +215,9 @@ void bench_pads(wm_pad_t *pads)
 				if (step[s].home && step[s].at == frame)
 					bench_home = true;
 			}
+			p->aim = aims[i]; /* there is no Wiimote to keep it */
 		}
+		before[i] = p->held;
 		p->pressed = p->held & ~was;
 		p->released = was & ~p->held;
 		p->dx = ((p->held & WM_RIGHT) != 0) - ((p->held & WM_LEFT) != 0);
@@ -243,7 +251,6 @@ void bench_frame(void)
 				(unsigned)ticks_to_microsecs(slow), (unsigned)ticks_to_secs(gettime() - began), (int)mallinfo().uordblks - (int)heap_before);
 			fprintf(report, "end ok\n");
 		}
-		audio_stop();
 		HOME->magic = 0;
 		home_flush();
 		quit();

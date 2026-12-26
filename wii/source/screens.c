@@ -117,9 +117,7 @@ void play(Game *g, int v)
 		video_fade(i / 13.0f);
 		video_end();
 	}
-	audio_stop();
-	net_stop();
-	pad_stop();
+	shut_down();
 	fatUnmount("sd");
 	memset(HOME, 0, offsetof(Home, stub_kept));
 	memcpy(HOME->saved, g->saved, sizeof HOME->saved);
@@ -494,7 +492,7 @@ static void summary_draw(void)
 	TEXT(RECAP, PUCE1, "%s", MOOD_NAMES[draft.mood]);
 	TEXT(RECAP, PUCE2, "%d joueur%s", draft.players, draft.players > 1 ? "s" : "");
 	TEXT(RECAP, PUCE3, "%s", LEVELS[draft.level]);
-	seeds_drift(2, false);
+	seeds_drift(0, false);
 }
 static const Screen SUMMARY = { S_RECAP, summary_enter, summary_update, summary_draw, summary_click, summary_back };
 
@@ -787,7 +785,7 @@ static void disc_summary_draw(void)
 	if (draft.tracks) CHIP(P_COMMUN_I_CIRCUITS, "Circuits refaits");
 	if (draft.idea[0]) CHIP(P_COMMUN_I_CRAYON, "%s", draft.idea);
 	while (n < 4) CHIP(P_COMMUN_I_REVEIL, "%s", "Le reste ne bouge pas");
-	seeds_drift(2, false);
+	seeds_drift(0, false);
 }
 static const Screen DISC_SUMMARY = { S_RECAPJEU, summary_enter, summary_update, disc_summary_draw, disc_summary_click, disc_summary_back };
 
@@ -841,7 +839,7 @@ static RectF shelf_box(int i, float *angle)
 	float d = i - shelf_at, a = fabsf(d), near = a > 1 ? 1 : a, side = d < 0 ? -1 : 1;
 	float h = 232 - near * 34, w = h * .715f;
 	*angle = wm_clamp(d, -1, 1) * -52;
-	return (RectF){ z->x + z->w / 2 + side * (near * 152 + (a > 1 ? (a - 1) * 84 : 0)) - w / 2, z->y + 128 - h / 2 + near * 6, w, h };
+	return (RectF){ z->x + z->w / 2 + side * (near * 150 + (a > 1 ? (a - 1) * 62 : 0)) - w / 2, z->y + 128 - h / 2 + near * 6, w, h };
 }
 static void library_update(void)
 {
@@ -890,13 +888,21 @@ static void library_draw(void)
 		for (int s = -1; s <= 1; s += 2) {
 			int i = shelf + d * s;
 			float a;
-			if (i < 0 || i >= game_count || (d == 0 && s > 0))
+			if (i < 0 || i >= game_count || (d == 0 && s > 0) || fabsf(i - shelf_at) > 2.4f)
 				continue;
 			RectF b = shelf_box(i, &a);
 			cover_draw(games + i, b.x, b.y, b.w, b.h, a, d == 0);
 		}
 	const Game *g = games + shelf;
-	TEXT(MESJEUX, NOM, "%s", g->name);
+	/* The name and the rest on one line, centred together. */
+	char s[96];
+	if (g->disc)
+		snprintf(s, sizeof s, "Jeu Wii changé, version %d", g->version[g->current].n);
+	else
+		snprintf(s, sizeof s, "%s, %d joueur%s, version %d", GENRE_NAMES[g->genre], g->players, g->players > 1 ? "s" : "", g->version[g->current].n);
+	float a = width_of(F24_800, g->name), b = width_of(F18_500, s), x = (WM_W - a - 14 - b) / 2;
+	write_at(F24_800, x, 357, 0, 0x0A5F96FF, g->name);
+	write_at(F18_500, x + a + 14, 362, 0, 0x3B4A52FF, s);
 }
 static const Screen LIBRARY = { S_MESJEUX, library_enter, library_update, library_draw, library_click, to_home };
 
@@ -1013,7 +1019,7 @@ static void crashed_draw(void)
 	if (last_moment[0])
 		snprintf(s, sizeof s, "%s, %s", last_moment, when);
 	else
-		snprintf(s, sizeof s, "%c%s", 'A', when + 1);
+		snprintf(s, sizeof s, "A%s", when + 1);
 	float w = wm_clamp(width_of(F18_700, s) + 84, 200, z->w);
 	common_stretch(P_COMMUN_MOMENT, 0, z->x, z->y, w);
 	common_fit(P_COMMUN_I_REVEIL, z->x + 8, z->y + 7, 44, 44, WM_WHITE);

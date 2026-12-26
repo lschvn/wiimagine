@@ -101,3 +101,4 @@ extern bool bench_on, bench_home;
 void bench_pads(wm_pad_t *pads);
 void bench_frame(void);         /* after each picture */
 void bench_event(const char *what);
+void bench_closing(void);

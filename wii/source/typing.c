@@ -107,6 +107,13 @@ static void hit(const Key *k)
 	lay();
 }
 
+void keyboard_stop(void)
+{
+	if (started)
+		KEYBOARD_Deinit();
+	started = false;
+}
+
 bool keyboard_plugged(void) { return plugged; }
 
 void keyboard_poll(void)
