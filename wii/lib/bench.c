@@ -3,6 +3,7 @@
  * Only when the SD card holds wiimagine/essai.txt and the game was not started by Wiimagine:
  *     bot 3            random hands, seed 3
  *     frames 3600      how long
+ *     real             60 pictures a second, for what waits on the network; otherwise as fast as it goes
  *     shot 600 a       a picture after 600 frames, as a.px
  *     at 60 0 aim 400 200 | at 60 0 press A 5 | at 90 0 home | at 90 0 off      a script instead of the bot
  * Everything learnt goes to wiimagine/rapport.txt. After a crash the program is started again by the
@@ -15,6 +16,7 @@
 bool bench_on;
 bool bench_home;
 static struct { int at, pad; unsigned hold; int frames; float x, y; bool aim, home, on; } step[256];
+static bool real;
 static int steps, bot, last = 3600, frame, shots;
 static struct { int at; char name[32]; } shot[32];
 static FILE *report;
@@ -57,7 +59,9 @@ static bool script(const char *path)
 	while (fgets(l, sizeof l, f)) {
 		int at, pad, n;
 		float x, y;
-		if (sscanf(l, "bot %d", &n) == 1)
+		if (!strncmp(l, "real", 4))
+			real = true;
+		else if (sscanf(l, "bot %d", &n) == 1)
 			bot = n;
 		else if (sscanf(l, "frames %d", &n) == 1)
 			last = n;
@@ -108,7 +112,8 @@ bool bench_open(const char *name)
 	if (!script(path))
 		return false;
 	report = fopen(DIR "rapport.txt", "w");
-	bench_on = video_fast = true;
+	bench_on = true;
+	video_fast = !real;
 	began = gettime();
 	heap_before = mallinfo().uordblks;
 	return true;
@@ -233,7 +238,7 @@ static u64 mark;
 /** The picture is what takes long without a real console: only one in four is drawn, and those to keep. */
 bool bench_skip(void)
 {
-	if (!bench_on || frame % 4 == 0 || frame + 1 >= last)
+	if (!bench_on || real || frame % 4 == 0 || frame + 1 >= last)
 		return false;
 	for (int i = 0; i < shots; i++)
 		if (shot[i].at == frame)

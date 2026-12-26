@@ -784,7 +784,11 @@ static void disc_summary_draw(void)
 	if (draft.music) CHIP(P_COMMUN_I_MUSIQUES, "Musiques refaites");
 	if (draft.tracks) CHIP(P_COMMUN_I_CIRCUITS, "Circuits refaits");
 	if (draft.idea[0]) CHIP(P_COMMUN_I_CRAYON, "%s", draft.idea);
-	while (n < 4) CHIP(P_COMMUN_I_REVEIL, "%s", "Le reste ne bouge pas");
+	/* and what stays */
+	if (!draft.colours) CHIP(P_COMMUN_I_COULEURS, "Couleurs gardées");
+	if (!draft.music) CHIP(P_COMMUN_I_MUSIQUES, "Musiques gardées");
+	if (draft.speed == 2) CHIP(P_COMMUN_I_VITESSE, "Vitesse normale");
+	if (draft.gravity == 2) CHIP(P_COMMUN_I_GRAVITE, "Gravité normale");
 	seeds_drift(0, false);
 }
 static const Screen DISC_SUMMARY = { S_RECAPJEU, summary_enter, summary_update, disc_summary_draw, disc_summary_click, disc_summary_back };

@@ -55,10 +55,11 @@ export const tvPng = (p: Picture) => {
   return toPng({ w, h: p.h, rgb });
 };
 export const previewPx = (p: Picture) => writePx(resize(p, 208, 156));
-/** The box: 240 x 336 on screen, which is 180 TV pixels across, from the middle of a picture of the game. */
+/** The box: 240 x 336 on screen, which is 180 TV pixels across, from the middle of a picture of the game.
+ *  The top is left out: that is where games write their score, and where the box has its title. */
 export const coverPx = (p: Picture) => {
-  const cw = (((p.h * 240) / 336) * 640) / 854;
-  return writePx(resize(p, 180, 336, (p.w - cw) / 2, 0, cw, p.h));
+  const top = Math.round(p.h * 0.2), ch = p.h - top, cw = (((ch * 240) / 336) * p.w) / 854;
+  return writePx(resize(p, 180, 336, (p.w - cw) / 2, top, cw, ch));
 };
 /** How much there is to see: 0 for a single flat colour. */
 export function detail(p: Picture) {

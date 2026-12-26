@@ -38,7 +38,7 @@ export function start(order: Order): Job {
   note();
   const mine = job;
   grow(mine).catch((e) => {
-    console.error('[atelier]', e);
+    if (!(e instanceof Sorry)) console.error('[atelier]', e);
     Object.assign(mine, { etat: 'echec', raison: e instanceof Sorry || /^(Hermès|Docker|Les outils|Le testeur|La bibliothèque)/.test(e?.message) ? plain(e.message, 170) : 'Le PC a rencontré un problème. Le détail est sur la page Wiimagine du PC.' });
     log(mine, 'Arrêt : ' + (e?.message ?? e));
   }).finally(note);

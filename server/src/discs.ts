@@ -64,6 +64,13 @@ export function discs(): Disc[] {
   return out.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
 }
 
+/** A copy that stopped halfway still has its first bytes: a WBFS file says how long it should be. */
+export function whole(file: string) {
+  const b = Buffer.alloc(16), fd = openSync(file, 'r');
+  try { readSync(fd, b, 0, 16, 0); } finally { closeSync(fd); }
+  return b.toString('latin1', 0, 4) !== 'WBFS' || statSync(file).size >= b.readUInt32BE(4) * 2 ** b[8];
+}
+
 /* -------------------------------------------------------------- the change */
 
 const BUDGET = 5_000_000; // what the Wii can take in one go
@@ -98,6 +105,7 @@ type Hands = { step: (n: number, dit: string) => void; log: (w: string) => void;
 export async function change(o: Record<string, string>, h: Hands) {
   const d = discs().find((x) => x.id === o.disque);
   if (!d) throw h.sorry('Ce jeu n’est plus dans le dossier de jeux du PC.');
+  if (!whole(d.file)) throw h.sorry('La copie de ce jeu sur le PC est incomplète. Refais-la depuis ton disque.');
   const colours = o.couleurs === '1', music = o.musiques === '1', idea = plain(o.idee, 240), known = profile(d.id);
 
   // ---- 1. a look and a pace, from the player's words
@@ -127,7 +135,7 @@ Answer with one line of JSON and nothing else:
   const l = await tool(['-l'], 120), all = l.out.split('\n').map((s) => s.trim().replace(/^\/+/, '').replace(/^files\//, '')).filter((s) => /\.\w{2,6}$/.test(s) && !s.includes('..'));
   if (l.code || !all.length) throw h.sorry('Le PC n’arrive pas à lire ce disque.');
   const get = async (p: string) => {
-    const r = await tool(['-q', '-s', p, '-o', '/sortie'], 60), found = [join(dir, p), join(dir, 'files', p), join(dir, basename(p)), join(dir, 'DATA/files', p)].find((f) => existsSync(f) && statSync(f).isFile());
+    const r = await tool(['-q', '-s', p, '-o', '/sortie'], 60), found = [join(dir, 'DATA/files', p), join(dir, p)].find((f) => existsSync(f) && statSync(f).isFile());
     if (r.code || !found) return null;
     const b = readFileSync(found);
     rmSync(found, { force: true });
@@ -178,7 +186,7 @@ Answer with one line of JSON and nothing else:
   // ---- 4. the patch
   h.step(4, 'Le PC range les changements pour Riivolution.');
   files.unshift({ path: `riivolution/wiimagine-${id}.xml`, data: Buffer.from(`<wiidisc version="1" root="/${base}">
-  <id game="${d.id.slice(0, 4)}"/>
+  <id game="${d.id.slice(0, 3)}"><region type="${d.id[3]}"/></id>
   <options>
     <section name="Wiimagine">
       <option name="${xml(nom)}" default="1">

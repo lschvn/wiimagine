@@ -155,6 +155,7 @@ async function pc(req: IncomingMessage, res: ServerResponse, path: string) {
       dossier: config.discs, disques: discs().length, chez: HOME, adresses: addresses().map((a) => a.address),
     });
   }
+  if (path === 'id') return send(res, 200, config.id);
   if (path === 'apercu' && preview) return send(res, 200, toPng(readPx(preview)!), 'image/png');
   const f = path.match(/^jeux\/([a-z0-9-]{1,27})\/v(\d{1,4})\.(png|c)$/);
   if (f) {
