@@ -4,6 +4,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { outside } from './check.ts';
 import { ROOT } from './config.ts';
 import { readPx, type Picture } from './images.ts';
 import { crc32 } from './png.ts';
@@ -64,9 +65,11 @@ export function prepare(say: (what: string) => void = () => {}) {
 
 /** jeu.c in `dir` becomes jeu.elf and jeu.dol. */
 export async function compile(dir: string) {
-  for (const f of ['jeu.dol', 'jeu.elf']) rmSync(join(dir, f), { force: true });
+  for (const f of ['jeu.dol', 'jeu.elf', 'jeu.sym']) rmSync(join(dir, f), { force: true });
   const r = await container(['--memory', '1g', '-v', `${join(ROOT, 'wii')}:/wii:ro`, '-v', `${dir}:/work`, '-w', '/wii', ...TMP(256)], DEVKIT,
     ['make', '-s', 'jeu', 'SRC=/work/jeu.c', 'OUT=/work/jeu'], 180);
+  const stray = existsSync(join(dir, 'jeu.sym')) ? outside(readFileSync(join(dir, 'jeu.sym'), 'utf8')) : [];
+  if (stray.length) return { ok: false, log: `Games only use wiimagine.h, and sprintf, string and math functions. These are not allowed: ${stray.join(', ')}` };
   const log = r.out.replaceAll('/work/', '').split('\n').filter((l) => !/^make: \*\*\*|compilation terminated/.test(l)).join('\n').trim();
   return { ok: r.code === 0 && existsSync(join(dir, 'jeu.dol')), log: log.slice(0, 6000) };
 }

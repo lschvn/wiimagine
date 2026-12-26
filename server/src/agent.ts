@@ -12,9 +12,16 @@ import { run } from './containers.ts';
 export const agent = process.env.WIIMAGINE_AGENT ?? 'hermes';
 const hermes = process.env.HERMES ?? ([join(homedir(), '.local/bin/hermes'), '/opt/homebrew/bin/hermes', '/usr/local/bin/hermes'].find(existsSync) || 'hermes');
 
-export async function agentReady() {
-  if (agent === 'hermes') return (await run(hermes, ['--version'], { seconds: 30 })).code === 0;
-  return agent === 'demo' || (agent === 'commande' && !!process.env.WIIMAGINE_COMMANDE);
+const NO_MODEL = 'Hermès n’est pas encore réglé sur le PC : lance « hermes setup » une fois dans un terminal.';
+
+/** What is missing, in the player's words. Empty: nothing. */
+export async function agentTrouble(): Promise<string> {
+  if (agent === 'demo') return '';
+  if (agent === 'commande') return process.env.WIIMAGINE_COMMANDE ? '' : 'WIIMAGINE_COMMANDE est vide.';
+  if (agent !== 'hermes') return `Cet agent n’existe pas : ${agent}.`;
+  const s = await run(hermes, ['status'], { seconds: 30 });
+  if (s.code) return 'Hermès n’est pas installé sur cet ordinateur.';
+  return !process.env.WIIMAGINE_MODELE && /^\s*Model:\s*\(not set\)/m.test(s.out) ? NO_MODEL : '';
 }
 
 export async function ask(question: string, { seconds = 900, image = '', quick = false } = {}): Promise<string> {
@@ -31,6 +38,7 @@ export async function ask(question: string, { seconds = 900, image = '', quick =
     if (r.code === 137) throw new Error('Hermès a mis trop de temps à répondre.');
     if (r.code || !r.out.trim()) {
       console.error('[agent]', r.code, r.out.slice(-800));
+      if (/hermes setup/.test(r.out)) throw new Error(NO_MODEL);
       throw new Error('Hermès n’a pas répondu sur le PC.');
     }
     return r.out;

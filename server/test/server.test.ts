@@ -6,8 +6,9 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 process.env.WIIMAGINE_DOSSIER = mkdtempSync(join(tmpdir(), 'wiimagine-test-'));
-const { fields, lines, plain } = await import('../src/config.ts');
-const { objections, program } = await import('../src/check.ts');
+const { config, fields, lines, plain } = await import('../src/config.ts');
+const { objections, outside, program } = await import('../src/check.ts');
+const { word } = await import('../src/beacon.ts');
 const { knock, known, typed } = await import('../src/pairing.ts');
 const { qr, qrRows } = await import('../src/qr.ts');
 const { recolour, unyaz, yaz } = await import('../src/textures.ts');
@@ -29,10 +30,12 @@ test('programs are found in the answer, and kept inside the kit', () => {
   const { code, note } = program('NOTE: **Des vagues**\n```c\n#include "wiimagine.h"\n' + ok + '```\nEnjoy!');
   assert.equal(note, 'Des vagues');
   assert.deepEqual(objections(code), []);
-  for (const bad of ['#include <fat.h>', '#include "/etc/passwd"', 'int main(void) { return 0; }', 'void f(void) { fopen("x", "w"); }', 'void f(void) { ISFS_Initialize(); }',
-    'void f(void) { *(volatile int *)0x80001800 = 1; }', 'void f(void) { __asm__("nop"); }', '#define A sys##tem', '#pragma GCC poison x'])
+  for (const bad of ['#include <fat.h>', '#include "/etc/passwd"', '#define H <fat.h>\n#include H', '#inc\\\nlude <fat.h>', 'const char *a = "/*";\n#include <fat.h>\nconst char *b = "*/";',
+    'int main(void) { return 0; }', 'void f(void) { *(volatile int *)0x80001800 = 1; }', 'void f(void) { __asm__("nop"); }', '#define A sys##tem', '#pragma GCC poison x'])
     assert.notEqual(objections(bad + '\n' + ok).length, 0, bad);
   assert.equal(objections('int x;').length, 3);
+  assert.deepEqual(outside('         U wm_text\n         U sinf\n         U _savegpr_14\n         U __floatdisf\n         U snprintf\n'), []);
+  assert.deepEqual(outside('         U fopen\n         U ISFS_Initialize\n         U _open_r\n         U home_leave\n         U net_socket\n'), ['fopen', 'ISFS_Initialize', '_open_r', 'home_leave', 'net_socket']);
 });
 
 test('pairing: only the right code gives a key, and the PC proves it knows it too', () => {
@@ -51,6 +54,15 @@ test('pairing: only the right code gives a key, and the PC proves it knows it to
   assert.equal(knock('wii=../../x').status, 400);
   for (let i = 0; i < 5; i++) { knock(body); typed('9999'); }
   assert.equal(typed('9999'), 'attends');
+});
+
+test('a new address of the PC is signed for each Wii, address included', () => {
+  const key = '5'.repeat(32);
+  config.wiis = [{ id: '0'.repeat(16), key: '4'.repeat(32), since: '' }, { id: '1'.repeat(16), key, since: '' }];
+  const f = fields(word('192.168.1.20', 80).toString());
+  assert.equal(f.p1, createHmac('sha256', key).update(`ici:${config.id}:192.168.1.20:80`).digest('hex'));
+  assert.notEqual(f.p1, fields(word('192.168.1.66', 80).toString()).p1);
+  config.wiis = [];
 });
 
 test('QR codes have the right size and marks', () => {

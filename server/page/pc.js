@@ -6,7 +6,7 @@ let shelf = '', shown = -1, touched = false;
 async function refresh() {
   const e = await fetch('/pc/etat').then((r) => r.json()).catch(() => null);
   if (!e) { $('etat').textContent = 'Le programme Wiimagine est arrêté.'; $('etat').className = 'non'; return; }
-  const wrong = !e.docker ? 'Docker n’est pas lancé : ouvre Docker, Wiimagine continuera tout seul.' : !e.agent ? 'Hermès n’est pas installé sur cet ordinateur.' : '';
+  const wrong = !e.docker ? 'Docker n’est pas lancé : ouvre Docker, Wiimagine continuera tout seul.' : e.agent;
   $('etat').className = wrong ? 'non' : '';
   $('etat').textContent = wrong || (e.pret ? 'Prêt. Laisse cet ordinateur allumé pendant qu’un jeu se crée.' : e.quoi ? e.quoi + '...' : 'Préparation...');
   $('relie').textContent = e.attend ? 'Ta Wii attend : tape ici les quatre chiffres affichés sur la télé.' : e.wiis.length

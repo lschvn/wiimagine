@@ -42,6 +42,7 @@ $(B)/wiimagine.elf: $(APP_O) $(SHARED)
 # A game is written by a machine: -Wall as notes for it, never as a reason to refuse.
 jeu:
 	powerpc-eabi-gcc $(FLAGS) -Wall -Wno-unused -Werror=implicit-function-declaration -Werror=return-type -Werror=int-conversion -Werror=incompatible-pointer-types -c $(SRC) -o $(OUT).o
+	powerpc-eabi-nm -u $(OUT).o > $(OUT).sym
 	powerpc-eabi-gcc $(LINK) $(OUT).o $(B)/lib/libwiimagine.a $(LIBS) -o $(OUT).elf
 	elf2dol $(OUT).elf $(OUT).dol
 	rm -f $(OUT).o $(OUT).d

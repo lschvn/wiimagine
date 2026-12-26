@@ -1,4 +1,5 @@
 // Being found: a word on the network every two seconds for the Wii, and "wiimagine.local" for phones.
+import { createHmac } from 'node:crypto';
 import { createSocket } from 'node:dgram';
 import { networkInterfaces } from 'node:os';
 import { BEACON_PORT, config } from './config.ts';
@@ -11,6 +12,10 @@ const everyone = (a: Address) => {
   return ip.map((v, i) => (v & m[i]) | (~m[i] & 255)).join('.');
 };
 
+/** Signed for each paired Wii, address included: another machine cannot say "your PC is here now". */
+export const word = (address: string, port: number) => Buffer.from(`WIIMAGINE1\nid=${config.id}\nport=${port}\n`
+  + config.wiis.slice(-8).map((w, i) => `p${i}=${createHmac('sha256', w.key).update(`ici:${config.id}:${address}:${port}`).digest('hex')}\n`).join(''));
+
 export function beacons(port: number) {
   const s = createSocket({ type: 'udp4', reuseAddr: true });
   const extra = (process.env.WIIMAGINE_BALISES ?? '').split(',').filter(Boolean);
@@ -18,8 +23,8 @@ export function beacons(port: number) {
   s.bind(() => {
     s.setBroadcast(true);
     const say = () => {
-      const word = Buffer.from(`WIIMAGINE1\nid=${config.id}\nport=${port}\n`);
-      for (const to of new Set([...addresses().map(everyone), ...extra])) s.send(word, BEACON_PORT, to, () => {});
+      for (const a of addresses()) s.send(word(a.address, port), BEACON_PORT, everyone(a), () => {});
+      for (const to of extra) s.send(word(to, port), BEACON_PORT, to, () => {});
     };
     say();
     setInterval(say, 2000).unref();

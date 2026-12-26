@@ -7,7 +7,7 @@ import { randomInt } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import { agent, agentReady } from './agent.ts';
+import { agent, agentTrouble } from './agent.ts';
 import { addresses, beacons, mdns } from './beacon.ts';
 import { config, fields, HOME, lines, plain, ROOT, saveConfig, today } from './config.ts';
 import { dockerReady, prepare } from './containers.ts';
@@ -132,10 +132,10 @@ async function telephone(req: IncomingMessage, res: ServerResponse, code: string
   json(res, { envoye: true });
 }
 
-let health = { docker: false, agent: false, pret: false, quoi: '' };
+let health = { docker: false, agent: '', pret: false, quoi: '' };
 async function check() {
   health.docker = await dockerReady();
-  health.agent = await agentReady();
+  health.agent = await agentTrouble();
   if (!health.docker || health.pret) return;
   try {
     await prepare((w) => { health.quoi = w; console.log('  ' + w); });

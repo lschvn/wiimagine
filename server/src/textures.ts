@@ -23,7 +23,7 @@ export function unyaz(b: Buffer): Buffer | null {
 export function yaz(b: Buffer): Buffer {
   const head = Buffer.alloc(16);
   head.write('Yaz0', 'latin1'); head.writeUInt32BE(b.length, 4);
-  const parts = [head];
+  const parts: Buffer[] = [head];
   for (let i = 0; i < b.length; i += 8) parts.push(Buffer.from([255]), b.subarray(i, i + 8));
   return Buffer.concat(parts);
 }

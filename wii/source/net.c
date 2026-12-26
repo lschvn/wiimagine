@@ -156,9 +156,23 @@ static int http(const char *ip, int port, const char *method, const char *path, 
 
 /* ------------------------------------------------------------- finding PCs */
 
+/* Our PC has a new address, or somebody says so: only the PC can sign it with the key we share. */
+static bool signed_by_pc(const char *t, const char *ip, int port)
+{
+	char text[80], proof[65], name[4], got[80];
+	snprintf(text, sizeof text, "ici:%s:%s:%d", settings.pc_id, ip, port);
+	hmac_hex(settings.token, text, proof);
+	for (int i = 0; i < 8 && settings.token[0]; i++) {
+		snprintf(name, sizeof name, "p%d", i);
+		if (field(t, name, got, sizeof got) && !strcmp(got, proof))
+			return true;
+	}
+	return false;
+}
+
 static void listen_beacons(void)
 {
-	char t[256];
+	char t[1024];
 	struct sockaddr_in from;
 	if (beacon < 0) {
 		beacon = net_socket(AF_INET, SOCK_DGRAM, IPPROTO_IP);
@@ -196,7 +210,7 @@ static void listen_beacons(void)
 		snprintf(pcs[i].ip, sizeof pcs[i].ip, "%u.%u.%u.%u", (unsigned)(ip >> 24), (unsigned)(ip >> 16 & 255), (unsigned)(ip >> 8 & 255), (unsigned)(ip & 255));
 		pcs[i].port = field_int(t, "port", 80);
 		pcs[i].seen = gettime();
-		if (!strcmp(id, settings.pc_id) && (strcmp(settings.pc_ip, pcs[i].ip) || settings.pc_port != pcs[i].port)) {
+		if (!strcmp(id, settings.pc_id) && (strcmp(settings.pc_ip, pcs[i].ip) || settings.pc_port != pcs[i].port) && signed_by_pc(t, pcs[i].ip, pcs[i].port)) {
 			strcpy(settings.pc_ip, pcs[i].ip);
 			settings.pc_port = pcs[i].port;
 			settings_save();
