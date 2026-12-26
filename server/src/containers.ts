@@ -1,17 +1,16 @@
 // The two containers: one compiles, the other plays. No network, few rights, a limit on everything:
 // what runs inside was written by a machine from what someone typed.
 import { spawn, spawnSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { outside } from './check.ts';
 import { ROOT } from './config.ts';
 import { readPx, type Picture } from './images.ts';
-import { crc32 } from './png.ts';
 
 export const DEVKIT = 'devkitpro/devkitppc@sha256:04bab308c032848c1ca5a09c02b4aaa4d505efd7996aab05b9a4eb15231b2868';
 const RECIPE = join(ROOT, 'docker');
-const PLAYER = 'wiimagine-essai:' + crc32(Buffer.concat(['essai.Dockerfile', 'essai.sh'].map((f) => readFileSync(join(RECIPE, f))))).toString(16);
+const PLAYER = 'wiimagine-essai:' + createHash('sha1').update(Buffer.concat(['essai.Dockerfile', 'essai.sh'].map((f) => readFileSync(join(RECIPE, f))))).digest('hex').slice(0, 10);
 const CPUS = process.env.WIIMAGINE_CPUS ?? '2';
 const me = process.getuid ? ['-u', `${process.getuid()}:${process.getgid!()}`] : [];
 
