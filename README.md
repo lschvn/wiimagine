@@ -27,7 +27,7 @@ thing a Wii with the [Homebrew Channel](https://wii.hacks.guide), an SD card and
 **On the computer**
 
 ```bash
-git clone https://github.com/lschvn/wiimage.git && cd wiimage && npm start
+git clone https://github.com/lschvn/wiimagine.git && cd wiimagine && npm start
 ```
 
 Nothing to install: there are no npm packages. The first start downloads the Wii tools and builds the player, which
