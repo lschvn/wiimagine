@@ -20,6 +20,7 @@ static struct { int at; char name[32]; } shot[32];
 static FILE *report;
 static u64 slow, total_draw, began;
 static u32 heap_before;
+static int drawn; /* minus the pictures skipped */
 
 #define DIR "sd:/wiimagine/"
 
@@ -227,9 +228,24 @@ void bench_pads(wm_pad_t *pads)
 
 void bench_event(const char *what) { SYS_Report("[event %d] %s\n", frame, what); }
 
+static u64 mark;
+
+/** The picture is what takes long without a real console: only one in four is drawn, and those to keep. */
+bool bench_skip(void)
+{
+	if (!bench_on || frame % 4 == 0 || frame + 1 >= last)
+		return false;
+	for (int i = 0; i < shots; i++)
+		if (shot[i].at == frame)
+			return false;
+	frame++;
+	drawn--;
+	mark = gettime();
+	return true;
+}
+
 void bench_frame(void)
 {
-	static u64 mark;
 	if (!bench_on)
 		return;
 	u64 now = gettime();
@@ -247,7 +263,7 @@ void bench_frame(void)
 		}
 	if (++frame >= last) {
 		if (report) {
-			fprintf(report, "frames %d\nmean_us %u\nworst_us %u\nseconds %u\nmemory %d\n", frame, (unsigned)ticks_to_microsecs(total_draw / (frame > 31 ? frame - 30 : 1)),
+			fprintf(report, "frames %d\nmean_us %u\nworst_us %u\nseconds %u\nmemory %d\n", frame, (unsigned)ticks_to_microsecs(total_draw / (frame + drawn > 9 ? frame + drawn - 8 : 1)),
 				(unsigned)ticks_to_microsecs(slow), (unsigned)ticks_to_secs(gettime() - began), (int)mallinfo().uordblks - (int)heap_before);
 			fprintf(report, "end ok\n");
 		}

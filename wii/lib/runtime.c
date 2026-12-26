@@ -117,6 +117,8 @@ int main(void)
 				game_init();
 			}
 		}
+		if (!leaving && bench_skip())
+			continue;
 		video_begin();
 		game_draw();
 		draw_reset();

@@ -1,0 +1,13 @@
+{
+  "name": "wiimagine",
+  "version": "0.1.0",
+  "description": "Describe a game on your Wii, blow on the dandelion, play it.",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "start": "node server/src/main.ts",
+    "test": "node --test server/test/*.test.ts"
+  }
+}

@@ -2,7 +2,7 @@
 # Plays /essai/jeu.dol on a virtual SD card filled with /essai/sd, then brings back what the game wrote.
 # ESSAI_SECONDES: how long to wait before giving up.
 set -eu; export PATH="$PATH:/usr/games"
-U=$HOME/.dolphin; SD=$HOME/sd.raw
+export HOME=/tmp/joueur; U=$HOME/.dolphin; SD=$HOME/sd.raw
 mkdir -p "$U/Config" "$U/Wii"
 truncate -s "${ESSAI_SD:-128M}" "$SD"
 export MTOOLS_SKIP_CHECK=1

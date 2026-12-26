@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wiimagine</title>
+<link rel="stylesheet" href="/page/page.css">
+<script src="/page/pc.js" defer></script>
+</head>
+<body>
+<div class="pc">
+  <header><img src="/art/logo.svg" alt="Wiimagine"><p id="etat"></p></header>
+
+  <section>
+    <h2>Relier la Wii</h2>
+    <p id="relie">Ouvre Wiimagine sur la Wii et tape ici les quatre chiffres affichés sur la télé.</p>
+    <form id="relier"><input id="code" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" aria-label="Code de la télé" required><button class="vert">Relier</button><span id="reponse" role="status"></span></form>
+  </section>
+
+  <section id="atelier" hidden>
+    <h2 id="nom"></h2>
+    <div class="travail"><img id="apercu" alt="Le jeu pendant ses essais" hidden><div><p id="dit"></p><details><summary>Détail</summary><pre id="log"></pre></details></div></div>
+  </section>
+
+  <section>
+    <h2>Tes jeux</h2>
+    <p id="aucun">Ils apparaîtront ici dès que tu en auras créé un depuis la Wii.</p>
+    <ul class="jeux" id="jeux"></ul>
+    <p class="petit" id="chez" style="margin-top:18px"></p>
+  </section>
+
+  <section>
+    <h2>Tes jeux Wii du commerce</h2>
+    <p>Pour changer un jeu que tu possèdes, indique le dossier où sont ses copies (ISO, WBFS, RVZ). Elles sont lues, jamais modifiées ni envoyées.</p>
+    <form id="ranger"><input id="dossier" autocomplete="off" spellcheck="false" aria-label="Dossier des copies" placeholder="/chemin/du/dossier"><button>Garder</button><span id="disques" role="status"></span></form>
+  </section>
+</div>
+</body>
+</html>

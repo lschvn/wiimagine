@@ -100,5 +100,6 @@ bool bench_open(const char *script);
 extern bool bench_on, bench_home;
 void bench_pads(wm_pad_t *pads);
 void bench_frame(void);         /* after each picture */
+bool bench_skip(void);          /* true: no need to draw this one */
 void bench_event(const char *what);
 void bench_closing(void);
